@@ -10,9 +10,48 @@ output:
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
+
+# Carga de datos de crx.data
+credit <- read.csv(file.path(".", "crx.data"), 
+                   header = FALSE,
+                   na.strings = "?")
+
+# Nombres de las columnas:
+#   - A1..A15 como en crx.names
+#   - "Class" para la clase
+names(credit) <- c(paste0("A", 1:15), "Class")
+
+# Recodificación de la clase:
+#   - "+" = "si"
+#   - "-" = "no"
+credit$Class[credit$Class == '+'] = "si"
+credit$Class[credit$Class == '-'] = "no"
+
+# Convertir a factores:
+#   - Discretas son A1, A4, A5, A6, A7, A9, A10, A12 y A13
+#   - Continuas son el resto (se quedan como números)
+
+# Predictores categóricos
+vars.categoricas <- c("A1", "A4", "A5", "A6", "A7", "A9", "A10", "A12", "A13")
+credit[vars.categoricas] <- lapply(credit[vars.categoricas], factor)
+
+# Clase como factor 
+# Decisión de tomar el primer nivel como la clase “positiva”
+credit$Class <- factor(credit$Class, levels = c("si", "no"))
+
+# Partición Train/Test con los índices proporcionados
+credit.trainIdx <- readRDS(file.path(".", "credit.trainIdx.rds"))
+credit.Datos.Train <- credit[credit.trainIdx, ]
+credit.Datos.Test  <- credit[-credit.trainIdx, ]
 ```
 
 # Introducción 
+
+## Datos y partición Train/Test
+```{r comprobacion-particion}
+nrow(credit.Datos.Train)
+nrow(credit.Datos.Test)
+```
 
 # Análisis exploratorio y preproceso de datos
 
