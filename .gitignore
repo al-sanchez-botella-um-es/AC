@@ -56,4 +56,7 @@ rsconnect/
 # R package: bookdown caching files
 /*_files/
 
+# HTML generado: lo crea el portavoz antes de la entrega
+Memoria.html
+
 # End of https://www.toptal.com/developers/gitignore/api/r
