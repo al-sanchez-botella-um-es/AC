@@ -1,0 +1,33 @@
+---
+title: "Práctica entregable de Análisis de datos y machine learning con R (caret)"
+author: "Arancha Baena León, Ana Luo Sánchez Botella y Domingo Pujante López de Ochoa"
+date: "2026-11-03"
+output:
+  html_document:
+    toc: true
+    number_sections: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Introducción 
+
+# Análisis exploratorio y preproceso de datos
+
+```{r child = file.path("secciones", "01_EDA_preproceso.Rmd")}
+```
+
+# Entrenamiento de modelos
+
+```{r child = file.path("secciones", "02_entrenamiento.Rmd")}
+```
+
+# Comparación de modelos y modelo final
+
+```{r child = file.path("secciones", "03_comparacion.Rmd")}
+```
+
+# Conclusiones
+
