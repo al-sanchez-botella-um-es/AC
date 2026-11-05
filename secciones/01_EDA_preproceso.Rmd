@@ -1,0 +1,75 @@
+## Preproceso y Featuring Engineering ##
+En esta sección prepararemos los datos para los modelos predictivos. Generaremos dos versiones del conjunto de entrenamiento: una con preprocesamiento básico y otra con preprocesamiento avanzado.
+
+### Tratamiento de Valores Nulos
+El dataset presenta valores nulos en el conjunto de entrenamiento. 
+Dado que tenemos 586 ejemplos para hacer el entrenamiento. Si descartamos todas las fila donde falta algún dato, perderíamos ejemplos que pueden ser muy útiles para nuestros datos de training.
+Por lo que, para el preprocesado simple o credit.Train.prep1 ,optamos por reemplazar donde faltas de información.
+
+Utilizamos la mediana para reemplazar los nulos en variables numéricas, ya que así no se van a ver alterados por datos extremos que es lo que ocurriría si lo reempazaramos con la media. 
+Por otro lado, para las variables categóricas, aplicamos la moda. Se va a sustituir por el valor más frecuente de la columna.
+
+Para el preprocesado complejo o credit.Train.prep2, utilizaremos k-vecinos más cercanos o kNN.
+Ya que aprovecha la información y patrones entre las variables para predecir los nulos y poder estimar el valor basándose en los casos más similares.
+
+
+```{r eda-tratamientoNulos}
+#Pasamos los datos a un data frame
+datos_train <- as.data.frame(credit.Datos.Train)
+
+datos_train[datos_train == "?"] <- NA
+
+# Aislar la variable objetivo (Class) para que no sea alterada por caret
+predictores <- datos_train[, names(datos_train) != "Class", drop = FALSE]
+clase <- datos_train$Class
+
+# Calcula la moda para rellenar variables categóricas
+moda <- function(v) {
+  uniqv <- na.omit(unique(v))
+  uniqv[which.max(tabulate(match(v, uniqv)))]
+}
+
+# =====================================================================
+# PREPROCESADO 1
+# =====================================================================
+prep_basico <- preProcess(predictores, method = "medianImpute")
+predictores_prep1 <- predict(prep_basico, predictores)
+
+# Rellenar las variables categóricas con la moda
+for (col in names(predictores_prep1)) {
+  if (!is.numeric(predictores_prep1[[col]])) {
+    predictores_prep1[is.na(predictores_prep1[[col]]), col] <- moda(predictores_prep1[[col]])
+  }
+}
+
+credit.Train.prep1 <- cbind(predictores_prep1, Class = clase)
+
+# =====================================================================
+# PREPROCESADO 2 
+# =====================================================================
+prep_avanzado <- preProcess(predictores, method = c("knnImpute", "center", "scale"))
+predictores_prep2 <- predict(prep_avanzado, predictores)
+
+# Rellenar las variables categóricas con la moda
+for (col in names(predictores_prep2)) {
+  if (is.factor(predictores_prep2[[col]]) || is.character(predictores_prep2[[col]])) {
+    predictores_prep2[is.na(predictores_prep2[[col]]), col] <- moda(predictores_prep2[[col]])
+  }
+}
+
+credit.Train.prep2 <- cbind(predictores_prep2, Class = clase)
+```
+
+Como se observa, los nulos han sido eliminados de ambos conjuntos, permitiendo a
+los algoritmos procesar la matriz completa.
+
+Para comprobar que ya no quedan nulos con 
+
+```{r eda-comprobacionNoNulos}
+
+colSums(is.na(credit.Train.prep1))
+
+colSums(is.na(credit.Train.prep2))
+
+```
+
