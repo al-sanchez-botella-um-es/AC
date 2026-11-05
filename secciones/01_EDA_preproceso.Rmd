@@ -1,67 +1,88 @@
 ## Preproceso y Featuring Engineering ##
 En esta sección prepararemos los datos para los modelos predictivos. Generaremos dos versiones del conjunto de entrenamiento: una con preprocesamiento básico y otra con preprocesamiento avanzado.
 
-### Tratamiento de Valores Nulos
+### Tratamiento de valores
 El dataset presenta valores nulos en el conjunto de entrenamiento. 
-Dado que tenemos 586 ejemplos para hacer el entrenamiento. Si descartamos todas las fila donde falta algún dato, perderíamos ejemplos que pueden ser muy útiles para nuestros datos de training.
-Por lo que, para el preprocesado simple o credit.Train.prep1 ,optamos por reemplazar donde faltas de información.
+Dado que solo tenemos 586 ejemplos de entrenamiento, descartar todas las filas con algún dato faltante supondría perder mucha información útil
+Por lo que, para el preprocesado simple o credit.Train.prep1 ,optamos por reemplazar los datos que faltan. 
 
-Utilizamos la mediana para reemplazar los nulos en variables numéricas, ya que así no se van a ver alterados por datos extremos que es lo que ocurriría si lo reempazaramos con la media. 
-Por otro lado, para las variables categóricas, aplicamos la moda. Se va a sustituir por el valor más frecuente de la columna.
+Utilizamos la mediana para reemplazar los nulos en variables numéricas, ya que la mediana no se ve afectada por valores extremos, a diferencia de la media.
+Por otro lado, para las variables categóricas, aplicamos la moda.Se sustituye por el valor más frecuente de la columna.
 
-Para el preprocesado complejo o credit.Train.prep2, utilizaremos k-vecinos más cercanos o kNN.
-Ya que aprovecha la información y patrones entre las variables para predecir los nulos y poder estimar el valor basándose en los casos más similares.
+Para el preprocesado complejo o credit.Train.prep2, utilizaremos k-vecinos más cercanos o kNN para las numéricas, ya que aprovecha la información y patrones entre las variables para predecir los nulos y poder estimar el valor basándose en los casos más similares.
 
 
-```{r eda-tratamientoNulos}
-#Pasamos los datos a un data frame
+```{r eda-preproceso-tratamientoValores}
+## TODO QUITAR
+library(caret)
+library(RANN)
+#
+#Pasamos los datos originales a un data frame.
 datos_train <- as.data.frame(credit.Datos.Train)
 
+#Transformamos los signos ? en valores NA.
+#Esto es necesario ya que R sí identifica los valores NA.
 datos_train[datos_train == "?"] <- NA
 
-# Aislar la variable objetivo (Class) para que no sea alterada por caret
+#Necesario convert porque las columnas numéricas que tenían “?” siguen siendo character y se van a ignorar
+datos_train <- type.convert(datos_train, as.is = FALSE)
+
+# Aislar la variable objetivo (Class) para que no sea alterada por caret sin querer.
+#Los predictores son variables que utilizaremos para realizar las predicciones.
 predictores <- datos_train[, names(datos_train) != "Class", drop = FALSE]
 clase <- datos_train$Class
 
-# Calcula la moda para rellenar variables categóricas
+# Calcula la moda para sustituir los NA de las variables categóricas.
 moda <- function(v) {
   uniqv <- na.omit(unique(v))
   uniqv[which.max(tabulate(match(v, uniqv)))]
 }
+```
 
+```{r eda-proproceso-simple}
 # =====================================================================
 # PREPROCESADO 1
 # =====================================================================
+
+#Calculamos la mediana de cada variable numérica.
 prep_basico <- preProcess(predictores, method = "medianImpute")
+
+#Aplicamos las medianas calculadas y obtenemos un nuevo conjunto de predictores.
 predictores_prep1 <- predict(prep_basico, predictores)
 
-# Rellenar las variables categóricas con la moda
+# Rellenar las variables categóricas con la moda recorriendo todas las columnas
 for (col in names(predictores_prep1)) {
   if (!is.numeric(predictores_prep1[[col]])) {
     predictores_prep1[is.na(predictores_prep1[[col]]), col] <- moda(predictores_prep1[[col]])
   }
 }
 
+#Por último, unimos los predictores procesados con la variable objetivo original.
 credit.Train.prep1 <- cbind(predictores_prep1, Class = clase)
+```
 
+```{r eda-proproceso-complejo}
 # =====================================================================
 # PREPROCESADO 2 
 # =====================================================================
+#Aquí estamos realizando tres operaciones
+#knnImpute sustituye por la información de las observaciones más parecidas.
+#center resta la media de cada variable.
+#scale divide los valores centrados entre la desviación estándar.
 prep_avanzado <- preProcess(predictores, method = c("knnImpute", "center", "scale"))
+
+#Aplicamos las operaciones de arriba y nos da los predictores modificados.
 predictores_prep2 <- predict(prep_avanzado, predictores)
 
-# Rellenar las variables categóricas con la moda
+#Recorremos las columnas y, cuando encuentra una variable de tipo factor o character, los sustituimos por la moda.
 for (col in names(predictores_prep2)) {
   if (is.factor(predictores_prep2[[col]]) || is.character(predictores_prep2[[col]])) {
     predictores_prep2[is.na(predictores_prep2[[col]]), col] <- moda(predictores_prep2[[col]])
   }
 }
-
+#Para finalizar, unimos los predictores procesados con la variable objetivo original.
 credit.Train.prep2 <- cbind(predictores_prep2, Class = clase)
 ```
-
-Como se observa, los nulos han sido eliminados de ambos conjuntos, permitiendo a
-los algoritmos procesar la matriz completa.
 
 Para comprobar que ya no quedan nulos con 
 
@@ -72,4 +93,35 @@ colSums(is.na(credit.Train.prep1))
 colSums(is.na(credit.Train.prep2))
 
 ```
+Como se observa, todas las columnas de ambos conjuntos tienen 0 valores nulos, por lo que los algoritmos podrán procesar la matriz completa.
+
+### Detección de Variables sin Varianza 
+
+Si una variable carece de varianza o su varianza es cercana a cero, significa que casi todos sus elementos comparten el mismo valor. En estos casos, lo mejor es eliminarla del conjunto de datos, ya que no aporta información útil al algoritmo para clasificar.
+
+```{r eda-noVarianza}
+noVarianza <- nearZeroVar(
+  predictores,
+  saveMetrics = TRUE
+)
+
+noVarianza
+```
+Como se puede observar en la tabla generada, todas las variables presentan el valor FALSE en la columna nzv. Por consiguiente, confirmamos que todos los predictores originales poseen la variabilidad suficiente. Basándonos en esta conclusión, no eliminaremos ninguna columna por falta de información.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
