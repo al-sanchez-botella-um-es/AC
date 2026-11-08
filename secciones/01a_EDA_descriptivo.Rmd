@@ -31,4 +31,42 @@ El conjunto de datos original contiene 690 solicitudes de tarjeta de crédito. S
 
 Cada ejemplo tiene 15 predictores, de los cuales hay 6 numéricos (A2, A3, A8, A11, A14 y A15) y 9 categóricos (A1, A4, A5, A6, A7, A9, A10, A12 y A13). Esto coincide con lo que se indica en `crx.names` y en el enunciado de la práctica.
 
-También podemos observar que el 44,5 % de las solicitudes de entrenamiento se aprueban y el 55,5 % se rechazan. Existe un pequeño desequilibrio de unos 11 puntos a favor de la clase `no`, pero no es preocupante porque un modelo que rechazara todas las solicitudes acertaría solo el 55,5% de las veces. Esto está muy por debajo del 85% de acierto que se espera conseguir con estos datos. 
+También podemos observar que el 44,5 % de las solicitudes de entrenamiento se aprueban y el 55,5 % se rechazan. Existe un pequeño desequilibrio de unos 11 puntos a favor de la clase `no`, pero no es preocupante porque un modelo que rechazara todas las solicitudes acertaría solo el 55,5 % de las veces. Esto está muy por debajo del 85 % de acierto que se espera conseguir con estos datos. 
+
+### Distribución de los predictores categóricos
+
+```{r eda-a-resumen-categoricas}
+summary(credit.Datos.Train[vars.categoricas])
+```
+
+La función `summary()` solo muestra las 6 categorías más frecuentes en las variables con muchos valores (en nuestro caso, A6 y A7) y agrupa el resto en `(Other)`. Por eso, necesitamos también el gráfico.
+
+```{r eda-a-barras-categoricas, fig.width=10, fig.height=7}
+# Pasamos las 9 variables categóricas a formato "largo": una fila por (variable, valor)
+cat.largo <- do.call(rbind, lapply(vars.categoricas, function(v)
+  data.frame(variable = v, valor = as.character(credit.Datos.Train[[v]]))))
+
+# Un diagrama de barras por variable, con facetas
+ggplot(cat.largo, aes(x = valor)) +
+  geom_bar(fill = "steelblue") +
+  facet_wrap(~ factor(variable, levels = vars.categoricas), scales = "free") +
+  labs(title = "Distribución de los predictores categóricos (entrenamiento)",
+       x = "Categoría", y = "Número de solicitudes")
+```
+Tres de los predictores categóricos (A9, A10, A12) son binarios y sus dos valores aparecen con frecuencias parecidas. Por ejemplo, en A9 hay 281 `f` frente a 305 `t`. Otras variables están dominadas por una sola categoría: en A13, el 90% de las solicitudes toma el valor `g`, y en A1 la categoría `b` supone más de dos tercios. Una variable como A13 aporta poca información para distinguir entre clases, porque casi todos los solicitantes tienen el mismo valor.
+
+Dos de los predictores categóricos (A6 y A7) tienen muchas categorías, concretamente A6 tiene 14 y A7 tiene 9. Además se puede observar que varias de ellas tienen muy pocos casos, como `o` que aparece una sola vez en A7 y `r` que aparece solo dos veces en A6. Con tan pocos ejemplos, el modelo no puede aprender de forma fiable si esas categorías se asocian a `si` o a `no`. También, en la validación cruzada puede pasar que una de esas filas quede solo en el pliegue de validación y el modelo tenga que clasificar una categoría que nunca ha visto. Por ello, proponemos valorar en el preproceso agrupar las categorías poco frecuentes.
+
+Los valores desconocidos aparecen en A1, A4, A5, A6 y A7, lo que coincide con lo indicado en `crx,names`. Por otro lado, según `crx.names`, A4 puede tomar valores `u`, `y`,  `l` y `t`, pero `t` no aparece en ningún caso, y `l` solo aparece dos veces. Esto supone que si en un futuro llegara una solicitud con A4=`t`, el modelo no la habría visto nunca durante el entrenamiento. 
+
+Por último, cabe destacar la igualdad existente entre A4 y A5. Ambas se muestran con la distribución exactamente igual: 442, 136 y 2 casos; y 6 NAs de desconocidos. 
+
+```{r eda-a-A4-A5}
+table(credit.Datos.Train$A4, credit.Datos.Train$A5, useNA = "ifany")
+```
+
+Al cruzarlas con una tabla de contingencia se comprueba que siempre aparecen emparejadas: `u` con `g`, `y`con `p` y `l`con `gg`, y los valores desconocidos coinciden en las mismas filas. Por tanto, podemos decir que ambas variables contienen exactamente la misma información con distintas etiquetas, por lo que una de ellas es redundante y puede eliminarse sin peder información. Esta decisión será de interés en el apartado de preproceso. 
+
+
+
+
