@@ -67,6 +67,37 @@ table(credit.Datos.Train$A4, credit.Datos.Train$A5, useNA = "ifany")
 
 Al cruzarlas con una tabla de contingencia se comprueba que siempre aparecen emparejadas: `u` con `g`, `y`con `p` y `l`con `gg`, y los valores desconocidos coinciden en las mismas filas. Por tanto, podemos decir que ambas variables contienen exactamente la misma información con distintas etiquetas, por lo que una de ellas es redundante y puede eliminarse sin peder información. Esta decisión será de interés en el apartado de preproceso. 
 
+### Distribución de los predictores numéricos
 
+```{r eda-a-resumen-numericas}
+summary(credit.Datos.Train[vars.numericas])
+```
+
+En la tabla anterior se recogen el mínimo, el máximo, los cuartiles, la media y la mediana de los 6 predictores numéricos. 
+Lo primero que se observa es que todos ellos tienen la media mayor que la mediana, esto indica que las distribuciones son asimétricas hacia la derecha, es decir, hay pocos valores muy grandes que tiran de la media hacia arriba. Un ejemplo donde se ve claramente es A15, con una mediana de 4 y una media de 1103, debido a valores que llegan hasta 100000.
+
+
+```{r eda-a-qq-numericas, fig.width=10, fig.height=6}
+# Formato "largo": una fila por (variable, valor). stack() es de R base.
+num.largo <- na.omit(stack(credit.Datos.Train[vars.numericas]))
+
+# Gráfico Q-Q por variable: si los puntos siguen la recta, la variable se parece a una normal
+ggplot(num.largo, aes(sample = values)) +
+  geom_qq(colour = "red", size = 0.8) +
+  stat_qq_line() +
+  facet_wrap(~ ind, scales = "free") +
+  labs(title = "Gráficos Q-Q de los predictores numéricos (entrenamiento)",
+       x = "Cuantiles teóricos (normal)", y = "Cuantiles de la muestra")
+```
+
+Los gráficos Q-Q confirman que ninguna de las variables sigue una distribución normal, ya que en todas, los puntos se separan de la recta, sobre todo en el extremo derecho. 
+
+Podemos ver que la que más se acerca a la recta en la zona central es A14, pero también se curva hacia arriba en los valores altos, además, los ceros forman una linea horizonal en el extremo izquierdo. A3 tiene forma de S, con los valores bajos acumulados cerca de cero y una cola hacia la derecha.En A8 la asimetría es todavía más notable, los puntos se mantienen planos en la parte izquierda y suben de forma muy pronunciada en la derecha.
+
+También vemos que algunas variables tienen muchos ceros. En A11 el mínimo, el primer cuartil y la mediana valen 0, es decir, más de la mitad de solicitudes tienen un 0 en esta variable. A15 y A14 también tienen muchos ceros. En el grafico Q-Q esto se ve como una línea horizontal de puntos a la izquierda. A11 tiene puntos formando escalones, lo que indica que solo toma valores enteros, por lo que podria tratarse de un recuento.
+
+También podemos observar valores muy alejados del resto, como en A14 que hay un caso con 2000 y en A15 hay casos de alrededor de 50000 y uno de 100000, que aparecen aislados en la parte superior de sus graficas. Además, las variables tienen escalas muy diferentes (A3 y A8 no superan 30, mientras que A14 llega a 2000 y A15 a 100000), esto supone que para modelos sensibles a la escala de datos, tendremos que normalizar estos predictores en el preproceso. Del mismo modo, la fuerte asimetria de A14 y A15 hace que sea interesante valorar alguna transformación, como el logaritmo, para reducir el efecto de sus valores extremos.
+
+Por último, podemos ver que el mínimo de A2 es 13, 75. Si A2 fuera la edad del solicitante, como sugiere su rango de valores, habría solicitudes de personas menores de 16 años. Sin embargo, el enunciado indica que en el país donde se recogieron los datos se puede tener tarjeta de crédito desde los 16 años, por lo que estos casos los analizaremos con más detalle en el análisis monovariable
 
 
