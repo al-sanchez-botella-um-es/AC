@@ -4,3 +4,31 @@ output: html_document
 ---
 
 ## Análisis descriptivo y monovariable
+
+### Tamaño del conjunto y tipos de predictores
+
+```{r eda-a-dimensiones}
+# Número de ejemplos y de predictores (todas las columnas menos Class, que no es un predictor)
+nrow(credit.Datos.Train)
+ncol(credit.Datos.Train) - 1
+
+# Predictores numéricos: los que no son categóricos (vars.categoricas está definida en el setup)
+# Elementos de names(credit.Datos.Train) que no están en c(vars.categoricas, "Class"): 
+# todas las columnas menos las categóricas y la clase = las numéricas
+vars.numericas <- setdiff(names(credit.Datos.Train), c(vars.categoricas, "Class"))
+vars.numericas
+length(vars.numericas)
+
+vars.categoricas
+length(vars.categoricas)
+
+# Distribución de la clase en el entrenamiento
+table(credit.Datos.Train$Class)
+prop.table(table(credit.Datos.Train$Class))
+```
+
+El conjunto de datos original contiene 690 solicitudes de tarjeta de crédito. Siguiendo el fichero de índices `credit.trainIdx.rds`, 586 se usan para entrenamiento y el resto, que son 104, quedan reservadas como conjunto de test. Este no se usará hasta la evaluación del modelo final. Por eso, todo el análisis exploratorio se hace sobre el conjunto de entrenamiento.
+
+Cada ejemplo tiene 15 predictores, de los cuales hay 6 numéricos (A2, A3, A8, A11, A14 y A15) y 9 categóricos (A1, A4, A5, A6, A7, A9, A10, A12 y A13). Esto coincide con lo que se indica en `crx.names` y en el enunciado de la práctica.
+
+También podemos observar que el 44,5 % de las solicitudes de entrenamiento se aprueban y el 55,5 % se rechazan. Existe un pequeño desequilibrio de unos 11 puntos a favor de la clase `no`, pero no es preocupante porque un modelo que rechazara todas las solicitudes acertaría solo el 55,5% de las veces. Esto está muy por debajo del 85% de acierto que se espera conseguir con estos datos. 
