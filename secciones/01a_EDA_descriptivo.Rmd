@@ -100,4 +100,20 @@ También podemos observar valores muy alejados del resto, como en A14 que hay un
 
 Por último, podemos ver que el mínimo de A2 es 13, 75. Si A2 fuera la edad del solicitante, como sugiere su rango de valores, habría solicitudes de personas menores de 16 años. Sin embargo, el enunciado indica que en el país donde se recogieron los datos se puede tener tarjeta de crédito desde los 16 años, por lo que estos casos los analizaremos con más detalle en el análisis monovariable
 
+### Valores nulos
 
+```{r eda-a-nulos}
+colSums(is.na(credit.Datos.Train))
+```
+
+Con esta única línea de código podemos ver que el conjunto de entrenamiento sí tiene valores nulos y cuántos hay en cada columna. Aparecen en 7 de los 15 predictores. El resto de predictores y la variable de clase están completos. Además, en el conjunto de test no hay ningún nulo, por lo que todos los valores desconocidos se encuentran en el entrenamiento.
+
+```{r eda-a-nulos-por-fila}
+table(rowSums(is.na(credit.Datos.Train)))
+```
+
+En esta segunda tabla contamos los nulos por solicitud: la fila de arriba indica cuántos valores le faltan a una solicitud, y la de abajo cuántas solicitudes están en ese caso. Podemos ver que 549 solicitudes están completas y 37 tienen algún nulo, es decir, un 6,3 % del conjunto de entrenamiento. Entre todas suman 67 valores nulos, lo mismo que se obtiene al sumar la tabla por columnas.
+
+La columna con más nulos es A14, con 13. A4 y A5 tienen sus nulos siempre en las mismas solicitudes, lo que confirma lo visto en el análisis de los predictores categóricos: ambas variables contienen la misma información. Lo mismo pasa con A6 y A7, cuyos 9 nulos coinciden en las mismas solicitudes.
+
+Por último, cabe destacar que la mayoría de solicitudes con nulos (27 de 37) solo tienen un valor ausente, pero hay 6 solicitudes a las que les faltan 5 valores a la vez (A4, A5, A6, A7 y A14). Solo estas 6 solicitudes acumulan 30 de los 67 nulos. Esto supone que no es lo mismo completar un único valor en una solicitud que estimar cinco, por lo que estas filas deberán tenerse en cuenta al decidir la estrategia de tratamiento de nulos, que se desarrolla en el apartado de preproceso.
