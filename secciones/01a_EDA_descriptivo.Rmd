@@ -1,0 +1,6 @@
+---
+title: "01a_EDA_descriptivo"
+output: html_document
+---
+
+## Análisis descriptivo y monovariable

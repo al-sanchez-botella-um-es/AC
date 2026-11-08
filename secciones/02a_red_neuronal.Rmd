@@ -1,0 +1,6 @@
+---
+title: "02a_red_neuronal"
+output: html_document
+---
+
+## Red neuronal
