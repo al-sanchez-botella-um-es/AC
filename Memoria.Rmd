@@ -15,6 +15,11 @@ output:
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 
+# Librerías necesarias para toda la práctica
+library(caret)   # entrenamiento de modelos y preprocesado
+library(RANN)    # necesaria para knnImpute (preprocesado)
+
+
 # Carga de datos de crx.data
 credit <- read.csv(file.path(".", "crx.data"), 
                    header = FALSE,
