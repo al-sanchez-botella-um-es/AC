@@ -1,7 +1,7 @@
-## Preproceso y Featuring Engineering ##
+# Preproceso y Featuring Engineering 
 En esta sección prepararemos los datos para los modelos predictivos. Generaremos dos versiones del conjunto de entrenamiento: una con preprocesamiento básico y otra con preprocesamiento avanzado.
 
-### Tratamiento de valores
+## Tratamiento de valores
 El dataset presenta valores nulos en el conjunto de entrenamiento. 
 Dado que solo tenemos 586 ejemplos de entrenamiento, descartar todas las filas con algún dato faltante supondría perder mucha información útil
 Por lo que, para el preprocesado simple o credit.Train.prep1 ,optamos por reemplazar los datos que faltan. 
@@ -13,10 +13,6 @@ Para el preprocesado complejo o credit.Train.prep2, utilizaremos k-vecinos más 
 
 
 ```{r eda-preproceso-tratamientoValores}
-## TODO QUITAR
-library(caret)
-library(RANN)
-#
 #Pasamos los datos originales a un data frame.
 datos_train <- as.data.frame(credit.Datos.Train)
 
@@ -45,7 +41,8 @@ moda <- function(v) {
 # =====================================================================
 
 #Calculamos la mediana de cada variable numérica.
-prep_basico <- preProcess(predictores, method = "medianImpute")
+#YeoJohnson como transformación matemática obligatoria para estabilizar asimetrías
+prep_basico <- preProcess(predictores, method = c("medianImpute", "YeoJohnson"))
 
 #Aplicamos las medianas calculadas y obtenemos un nuevo conjunto de predictores.
 predictores_prep1 <- predict(prep_basico, predictores)
@@ -59,11 +56,32 @@ for (col in names(predictores_prep1)) {
 
 #Por último, unimos los predictores procesados con la variable objetivo original.
 credit.Train.prep1 <- cbind(predictores_prep1, Class = clase)
-```
 
-```{r eda-proproceso-complejo}
+# --- APLICAR PREPROCESADO 1 AL TEST ---
+datos_test <- as.data.frame(credit.Datos.Test)
+datos_test[datos_test == "?"] <- NA
+datos_test <- type.convert(datos_test, as.is = FALSE)
+
+predictores_test <- datos_test[, names(datos_test) != "Class", drop = FALSE]
+clase_test <- datos_test$Class
+
+# Aplicamos el preProcess calculado en TRAIN al TEST
+predictores_test_prep1 <- predict(prep_basico, predictores_test)
+
+# Rellenamos nulos categóricos en TEST usando la moda que calculamos en TRAIN
+for (col in names(predictores_test_prep1)) {
+  if (!is.numeric(predictores_test_prep1[[col]])) {
+    # Usamos la moda del TRAIN (predictores_prep1 original) para no contaminar datos
+    predictores_test_prep1[is.na(predictores_test_prep1[[col]]), col] <- moda(predictores[[col]]) 
+  }
+}
+credit.Test.prep1 <- cbind(predictores_test_prep1, Class = clase_test)
+```
+Inicialmente, diseñamos un preprocesamiento complejo para nuestro segundo conjunto de datos. Este incluía la imputación de nulos mediante k-Vecinos más Cercanos (`knnImpute`), así como el centrado (`center`) y escalado (`scale`) de las variables numéricas para normalizar sus distribuciones.
+
+```{r eda-proproceso-complejo-version1, eval=FALSE} 
 # =====================================================================
-# PREPROCESADO 2 
+# PREPROCESADO 2 (INICIAL)
 # =====================================================================
 #Aquí estamos realizando tres operaciones
 #knnImpute sustituye por la información de las observaciones más parecidas.
@@ -82,9 +100,55 @@ for (col in names(predictores_prep2)) {
 }
 #Para finalizar, unimos los predictores procesados con la variable objetivo original.
 credit.Train.prep2 <- cbind(predictores_prep2, Class = clase)
+
+# --- APLICAR PREPROCESADO 2 AL TEST ---
+datos_test <- as.data.frame(credit.Datos.Test)
+datos_test[datos_test == "?"] <- NA
+datos_test <- type.convert(datos_test, as.is = FALSE)
+
+predictores_test <- datos_test[, names(datos_test) != "Class", drop = FALSE]
+clase_test <- datos_test$Class
+
+# Aplicamos el preProcess calculado en TRAIN al TEST
+predictores_test_prep1 <- predict(prep_avanzado, predictores_test)
+
+# Rellenamos nulos categóricos en TEST usando la moda que calculamos en TRAIN
+for (col in names(predictores_test_prep1)) {
+  if (!is.numeric(predictores_test_prep1[[col]])) {
+    # Usamos la moda del TRAIN (predictores_prep2 original) para no contaminar datos
+    predictores_test_prep1[is.na(predictores_test_prep1[[col]]), col] <- moda(predictores[[col]]) 
+  }
+}
+credit.Test.prep1 <- cbind(predictores_test_prep1, Class = clase_test)
 ```
 
-Para comprobar que ya no quedan nulos con 
+Sin embargo, al revisar en detalle el diseño experimental exigido para la Fase 2 y la naturaleza del algoritmo predictivo que vamos a utilizar gbm(Gradient Boosting Machine), decidimos modificar nuestra estrategia para prep2 por dos motivos técnicos fundamentales:
+
+### Invarianza a la escala, el algoritmo gbm basa su aprendizaje en ensamblajes de árboles de decisión. Los modelos basados en árboles realizan cortes ortogonales en el espacio de características y, por tanto, no son sensibles a la escala ni a la varianza de los datos numéricos. Aplicar centrado y escalado supondría un coste computacional innecesario que no aportaría mejoras al modelo.
+
+### Aislamiento del experimento: El objetivo de tener dos preprocesados es comparar su rendimiento. Si P2 utiliza una imputación distinta (kNN en lugar de mediana) y al mismo tiempo elimina variables, no sabremos a qué factor atribuir la mejora o empeoramiento del modelo.
+
+Por consiguiente, hemos redefinido nuestro Preprocesado 2 (credit.Train.prep2). A partir de ahora, mantendrá el mismo tipo de limpieza e imputación que P1, pero aplicaremos una reducción de dimensionalidad eliminando la variable A4.
+
+De este modo, podremos aislar y medir el impacto real de eliminar información redundante en el algoritmo gbm.
+
+```{r eda--proproceso-complejo-final}
+# =====================================================================
+# PREPROCESADO 2 (DEFINITIVO)
+# =====================================================================
+# P2 es idéntico a P1, pero sin la variable redundante A4.
+
+# Para Train
+credit.Train.prep2 <- credit.Train.prep1
+credit.Train.prep2$A4 <- NULL
+
+# Para Test
+credit.Test.prep2 <- credit.Test.prep1
+credit.Test.prep2$A4 <- NULL
+```
+
+
+## Para comprobar que ya no quedan nulos con 
 
 ```{r eda-comprobacionNoNulos}
 
@@ -93,9 +157,11 @@ colSums(is.na(credit.Train.prep1))
 colSums(is.na(credit.Train.prep2))
 
 ```
+
 Como se observa, todas las columnas de ambos conjuntos tienen 0 valores nulos, por lo que los algoritmos podrán procesar la matriz completa.
 
-### Detección de Variables sin Varianza 
+
+## Detección de Variables sin Varianza 
 
 Si una variable carece de varianza o su varianza es cercana a cero, significa que casi todos sus elementos comparten el mismo valor. En estos casos, lo mejor es eliminarla del conjunto de datos, ya que no aporta información útil al algoritmo para clasificar.
 
@@ -109,8 +175,7 @@ noVarianza
 ```
 Como se puede observar en la tabla generada, todas las variables presentan el valor FALSE en la columna nzv. Por consiguiente, confirmamos que todos los predictores originales poseen la variabilidad suficiente. Basándonos en esta conclusión, no eliminaremos ninguna columna por falta de información.
 
-
-
+Como ya eliminamos A4 anteriormente por redundancia, el test de varianza nos confirma que no es necesario eliminar ninguna columna adicional por falta de información. Con esto, nuestros conjuntos de datos quedan listos para la Fase 2.
 
 
 
