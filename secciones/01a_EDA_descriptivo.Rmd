@@ -1,29 +1,32 @@
----
-title: "01a_EDA_descriptivo"
-output: html_document
----
-
 ## Análisis descriptivo y monovariable
 
 ### Tamaño del conjunto y tipos de predictores
 
 ```{r eda-a-dimensiones}
 # Número de ejemplos y de predictores (todas las columnas menos Class, que no es un predictor)
-nrow(credit.Datos.Train)
+
+# número de filas: solicitudes de entrenamiento
+nrow(credit.Datos.Train)      
+# número de columnas menos 1 (Class): número de predictores
 ncol(credit.Datos.Train) - 1
 
 # Predictores numéricos: los que no son categóricos (vars.categoricas está definida en el setup)
 # Elementos de names(credit.Datos.Train) que no están en c(vars.categoricas, "Class"): 
 # todas las columnas menos las categóricas y la clase = las numéricas
 vars.numericas <- setdiff(names(credit.Datos.Train), c(vars.categoricas, "Class"))
+
+# muestra los nombres y longitud de los predictores numéricos que hay
 vars.numericas
 length(vars.numericas)
 
+# muestra los nombres y longitud de los predictores categoricos que hay
 vars.categoricas
 length(vars.categoricas)
 
 # Distribución de la clase en el entrenamiento
+# número de solicitudes aprobadas=si y rechazadas=no
 table(credit.Datos.Train$Class)
+# lo mismo, pero en proporción (sobre 1)
 prop.table(table(credit.Datos.Train$Class))
 ```
 
@@ -36,6 +39,7 @@ También podemos observar que el 44,5 % de las solicitudes de entrenamiento se a
 ### Distribución de los predictores categóricos
 
 ```{r eda-a-resumen-categoricas}
+# Resumen de cada predictor categórico: cuántas veces aparece cada categoría y cuántos NA hay
 summary(credit.Datos.Train[vars.categoricas])
 ```
 
@@ -53,23 +57,26 @@ ggplot(cat.largo, aes(x = valor)) +
   labs(title = "Distribución de los predictores categóricos (entrenamiento)",
        x = "Categoría", y = "Número de solicitudes")
 ```
-Tres de los predictores categóricos (A9, A10, A12) son binarios y sus dos valores aparecen con frecuencias parecidas. Por ejemplo, en A9 hay 281 `f` frente a 305 `t`. Otras variables están dominadas por una sola categoría: en A13, el 90% de las solicitudes toma el valor `g`, y en A1 la categoría `b` supone más de dos tercios. Una variable como A13 aporta poca información para distinguir entre clases, porque casi todos los solicitantes tienen el mismo valor.
+Tres de los predictores categóricos (A9, A10, A12) son binarios y sus dos valores aparecen con frecuencias parecidas. Por ejemplo, en A9 hay 281 `f` frente a 305 `t`. Otras variables están dominadas por una sola categoría: en A13, el 90 % de las solicitudes toma el valor `g`, y en A1 la categoría `b` supone más de dos tercios. Una variable como A13 aporta poca información para distinguir entre clases, porque casi todos los solicitantes tienen el mismo valor.
 
 Dos de los predictores categóricos (A6 y A7) tienen muchas categorías, concretamente A6 tiene 14 y A7 tiene 9. Además se puede observar que varias de ellas tienen muy pocos casos, como `o` que aparece una sola vez en A7 y `r` que aparece solo dos veces en A6. Con tan pocos ejemplos, el modelo no puede aprender de forma fiable si esas categorías se asocian a `si` o a `no`. También, en la validación cruzada puede pasar que una de esas filas quede solo en el pliegue de validación y el modelo tenga que clasificar una categoría que nunca ha visto. Por ello, proponemos valorar en el preproceso agrupar las categorías poco frecuentes.
 
-Los valores desconocidos aparecen en A1, A4, A5, A6 y A7, lo que coincide con lo indicado en `crx,names`. Por otro lado, según `crx.names`, A4 puede tomar valores `u`, `y`,  `l` y `t`, pero `t` no aparece en ningún caso, y `l` solo aparece dos veces. Esto supone que si en un futuro llegara una solicitud con A4=`t`, el modelo no la habría visto nunca durante el entrenamiento. 
+Los valores desconocidos aparecen en A1, A4, A5, A6 y A7, lo que coincide con lo indicado en `crx.names`. Por otro lado, según `crx.names`, A4 puede tomar valores `u`, `y`,  `l` y `t`, pero `t` no aparece en ningún caso, y `l` solo aparece dos veces. Esto supone que si en un futuro llegara una solicitud con A4=`t`, el modelo no la habría visto nunca durante el entrenamiento. 
 
-Por último, cabe destacar la igualdad existente entre A4 y A5. Ambas se muestran con la distribución exactamente igual: 442, 136 y 2 casos; y 6 NAs de desconocidos. 
+Por último, cabe destacar la igualdad existente entre A4 y A5. Ambas se muestran con la distribución exactamente igual: 442, 136 y 2 casos; y 6 valores desconocidos. 
 
 ```{r eda-a-A4-A5}
+# Tabla cruzada de A4 y A5: cuántas solicitudes hay de cada combinación de valores
+# useNA = "ifany" incluye también los valores desconocidos (NA)
 table(credit.Datos.Train$A4, credit.Datos.Train$A5, useNA = "ifany")
 ```
 
-Al cruzarlas con una tabla de contingencia se comprueba que siempre aparecen emparejadas: `u` con `g`, `y`con `p` y `l`con `gg`, y los valores desconocidos coinciden en las mismas filas. Por tanto, podemos decir que ambas variables contienen exactamente la misma información con distintas etiquetas, por lo que una de ellas es redundante y puede eliminarse sin peder información. Esta decisión será de interés en el apartado de preproceso. 
+Al cruzarlas con una tabla de contingencia se comprueba que siempre aparecen emparejadas: `u` con `g`, `y` con `p` y `l` con `gg`, y los valores desconocidos coinciden en las mismas filas. Por tanto, podemos decir que ambas variables contienen exactamente la misma información con distintas etiquetas, por lo que una de ellas es redundante y puede eliminarse sin perder información. Esta decisión será de interés en el apartado de preproceso. 
 
 ### Distribución de los predictores numéricos
 
 ```{r eda-a-resumen-numericas}
+# Resumen de cada predictor numérico: mínimo, Q1, mediana, media, Q3, máximo y número de NA
 summary(credit.Datos.Train[vars.numericas])
 ```
 
@@ -92,23 +99,30 @@ ggplot(num.largo, aes(sample = values)) +
 
 Los gráficos Q-Q confirman que ninguna de las variables sigue una distribución normal, ya que en todas, los puntos se separan de la recta, sobre todo en el extremo derecho. 
 
-Podemos ver que la que más se acerca a la recta en la zona central es A14, pero también se curva hacia arriba en los valores altos, además, los ceros forman una linea horizonal en el extremo izquierdo. A3 tiene forma de S, con los valores bajos acumulados cerca de cero y una cola hacia la derecha.En A8 la asimetría es todavía más notable, los puntos se mantienen planos en la parte izquierda y suben de forma muy pronunciada en la derecha.
+Podemos ver que las que más se acercan a la recta en la zona central son A14 y A2, pero también se curvan hacia arriba en los valores altos. En A14, además, los ceros forman una línea horizonal en el extremo izquierdo. A3 tiene forma de S, con los valores bajos acumulados cerca de cero y una cola hacia la derecha. En A8 la asimetría es todavía más notable, los puntos se mantienen planos en la parte izquierda y suben de forma muy pronunciada en la derecha.
 
-También vemos que algunas variables tienen muchos ceros. En A11 el mínimo, el primer cuartil y la mediana valen 0, es decir, más de la mitad de solicitudes tienen un 0 en esta variable. A15 y A14 también tienen muchos ceros. En el grafico Q-Q esto se ve como una línea horizontal de puntos a la izquierda. A11 tiene puntos formando escalones, lo que indica que solo toma valores enteros, por lo que podria tratarse de un recuento.
+También vemos que algunas variables tienen muchos ceros. En A11 el mínimo, el primer cuartil y la mediana valen 0, es decir, más de la mitad de solicitudes (338 de 586) tienen un 0 en esta variable. A15 y A14 también tienen muchos ceros. En el gráfico Q-Q esto se ve como una línea horizontal de puntos a la izquierda. A11 tiene puntos formando escalones, lo que indica que solo toma valores enteros, por lo que podría tratarse de un recuento.
 
-También podemos observar valores muy alejados del resto, como en A14 que hay un caso con 2000 y en A15 hay casos de alrededor de 50000 y uno de 100000, que aparecen aislados en la parte superior de sus graficas. Además, las variables tienen escalas muy diferentes (A3 y A8 no superan 30, mientras que A14 llega a 2000 y A15 a 100000), esto supone que para modelos sensibles a la escala de datos, tendremos que normalizar estos predictores en el preproceso. Del mismo modo, la fuerte asimetria de A14 y A15 hace que sea interesante valorar alguna transformación, como el logaritmo, para reducir el efecto de sus valores extremos.
+También podemos observar valores muy alejados del resto, como en A14 que hay un caso con 2000 y en A15 hay casos de alrededor de 50000 y uno de 100000, que aparecen aislados n la parte superior de sus gráficas. Además, las variables tienen escalas muy diferentes (A3 y A8 no superan 30, mientras que A14 llega a 2000 y A15 a 100000), esto supone que para modelos sensibles a la escala de datos, tendremos que normalizar estos predictores en el preproceso. Del mismo modo, la fuerte asimetria de A14 y A15 hace que sea interesante valorar alguna transformación, como el logaritmo, para reducir el efecto de sus valores extremos.
 
-Por último, podemos ver que el mínimo de A2 es 13, 75. Si A2 fuera la edad del solicitante, como sugiere su rango de valores, habría solicitudes de personas menores de 16 años. Sin embargo, el enunciado indica que en el país donde se recogieron los datos se puede tener tarjeta de crédito desde los 16 años, por lo que estos casos los analizaremos con más detalle en el análisis monovariable
+Por último, podemos ver que el mínimo de A2 es 13,75. Si A2 fuera la edad del solicitante, como sugiere su rango de valores, habría solicitudes de personas menores de 16 años. Sin embargo, el enunciado indica que en el país donde se recogieron los datos se puede tener tarjeta de crédito desde los 16 años, por lo que estos casos los analizaremos con más detalle en el análisis monovariable.
 
 ### Valores nulos
 
 ```{r eda-a-nulos}
+# Número total de valores desconocidos (NA) en el conjunto de test
+sum(is.na(credit.Datos.Test))
+
+# Número de valores desconocidos (NA) en cada columna del entrenamiento:
+# is.na() marca cada NA como TRUE y colSums() los cuenta por columna
 colSums(is.na(credit.Datos.Train))
 ```
 
-Con esta única línea de código podemos ver que el conjunto de entrenamiento sí tiene valores nulos y cuántos hay en cada columna. Aparecen en 7 de los 15 predictores. El resto de predictores y la variable de clase están completos. Además, en el conjunto de test no hay ningún nulo, por lo que todos los valores desconocidos se encuentran en el entrenamiento.
+Podemos ver que el conjunto de entrenamiento sí tiene valores nulos y cuántos hay en cada columna. Aparecen en 7 de los 15 predictores. El resto de predictores y la variable de clase están completos. Además, en el conjunto de test no hay ningún nulo, por lo que todos los valores desconocidos se encuentran en el entrenamiento.
 
 ```{r eda-a-nulos-por-fila}
+# Número de NA de cada solicitud (rowSums suma por filas) y cuántas solicitudes
+# tienen 0, 1, 2... valores desconocidos
 table(rowSums(is.na(credit.Datos.Train)))
 ```
 
@@ -117,3 +131,138 @@ En esta segunda tabla contamos los nulos por solicitud: la fila de arriba indica
 La columna con más nulos es A14, con 13. A4 y A5 tienen sus nulos siempre en las mismas solicitudes, lo que confirma lo visto en el análisis de los predictores categóricos: ambas variables contienen la misma información. Lo mismo pasa con A6 y A7, cuyos 9 nulos coinciden en las mismas solicitudes.
 
 Por último, cabe destacar que la mayoría de solicitudes con nulos (27 de 37) solo tienen un valor ausente, pero hay 6 solicitudes a las que les faltan 5 valores a la vez (A4, A5, A6, A7 y A14). Solo estas 6 solicitudes acumulan 30 de los 67 nulos. Esto supone que no es lo mismo completar un único valor en una solicitud que estimar cinco, por lo que estas filas deberán tenerse en cuenta al decidir la estrategia de tratamiento de nulos, que se desarrolla en el apartado de preproceso.
+
+### Análisis monovariable de los predictores más interesantes
+
+Para el análisis monovariable hemos elegido los 3 predictores que consideramos más interesantes: A9, A2 y A15.
+
+En primer lugar, elegimos A9 porque es la variable categórica que más diferencia a las solicitudes aprobadas de las rechazadas.
+
+Luego, elegimos A2 porque, junto con A14, es la variable numérica que más se acerca a una distribución normal en su zona central. Además, por su rango de valores, podría ser una edad, lo que nos permite comprobar si hay valores que no tienen sentido.
+
+Por último, elegimos A15 porque es la variable más asimétrica. Tiene muchos ceros y valores extremos, por lo que pensamos que es una buena candidata para aplicar alguna transformación en el preproceso.
+
+#### Predictor A9
+
+```{r eda-a-A9-tabla}
+# Recuentos y proporción de cada clase dentro de cada valor de A9
+# Tabla cruzada: cuántas solicitudes aprobadas y rechazadas hay con A9=f y con A9=t
+table(credit.Datos.Train$A9, credit.Datos.Train$Class)
+
+
+# Lo mismo en proporción por filas
+prop.table(table(credit.Datos.Train$A9, credit.Datos.Train$Class), margin = 1)
+```
+
+Como vimos en el análisis de los predictores categóricos, A9 es una variable binaria equilibrada, con 305 solicitudes con valor `t` y 281 con valor `f`. Sin embargo, al cruzarla con la clase podemos ver que el resultado de la solicitud cambia mucho según su valor: de las solicitudes con A9=`t`, el 79 % se aprueban, mientras que de las que tienen A9=`f` solo se aprueba el 7 %.   
+
+```{r eda-a-A9-grafico, fig.width=6, fig.height=4}
+# Barras apiladas con la proporción de cada clase para cada valor de A9
+ggplot(credit.Datos.Train, aes(x = A9, fill = Class)) +
+  geom_bar(position = "fill") +
+  labs(title = "Proporción de solicitudes aprobadas según A9 (entrenamiento)",
+       x = "A9", y = "Proporción", fill = "Clase")
+```
+
+En el gráfico podemos ver de forma más clara que la barra de `t` está casi entera para solicitudes con `si` y la de `f` casi entera con `no`. Esto supone que si clasificáramos las solicitudes usando solo esta variable (aprobando las que tienen `t` y rechazando las que tienen `f`), acertaríamos en 502 de las 586 solicitudes, es decir, un 85,7 %. Esto está muy por encima del 55,5 % que acertaría un modelo que rechazara todas las solicitudes, y es similar al 85 % que el enunciado indica que se puede conseguir con estos datos.
+
+Por tanto, es de esperar que A9 tenga mucho peso en los modelos que entrenemos, ya que por sí sola casi alcanza el resultado esperado.
+
+#### Predictor A2
+
+```{r eda-a-A2-resumen}
+# Resumen de A2: mínimo, cuartiles, media, máximo y número de NA
+summary(credit.Datos.Train$A2)
+
+# Parte decimal de A2
+# %% 1 se queda con la parte decimal (de 15,83 queda 0,83), round(..., 2) la redondea
+# a dos cifras y table() cuenta cuántas veces aparece cada una
+table(round(credit.Datos.Train$A2 %% 1, 2))
+
+# Solicitudes con A2 menor de 16
+credit.Datos.Train[which(credit.Datos.Train$A2 < 16), c("A2", "Class")]
+```
+
+Anteriormente vimos que los valores de A2 podrían ser valores relacionados con la edad de la persona que solicita la tarjeta. 
+
+Al revisar los valores de A2 nos dimos cuenta de que los decimales se repetían mucho. Por ejemplo, entre las solicitudes con valores por debajo de 16 aparecen 15,17, 15,83 y 15,92. Para comprobarlo, contamos qué decimales aparecen en toda la variable (segunda tabla del chunk anterior) y vimos que solo hay 12 valores distintos: 0, 0,08, 0,17, 0,25, 0,33, 0,42, 0,50, 0,58, 0,67, 0,75, 0,83 y 0,92.
+
+Estos 12 valores coinciden con dividir un año en 12 meses. Por ejemplo, 0,25 es un cuarto de año (3 meses), 0,50 es medio año (6 meses) y 0,83 son 10 meses. Es decir, A2 parece estar medida en años y meses: un valor de 15,83 serían 15 años y 10 meses. Junto con su rango de valores (de 13 a 80), esto nos indica que A2 es muy probablemente la edad de la persona que solicita la tarjeta.
+
+Cabe destacar que, según el enunciado, en el país donde se recogieron los datos se puede tener tarjeta de crédito desde los 16 años, por lo que estos valores por debajo de 16 no deberían existir. Podría tratarse de errores al registrar los datos, ya que casi todos están muy cerca de los 16 años. Como son pocos casos, su tratamiento se decidirá en el apartado de preproceso.
+
+
+```{r eda-a-A2-histograma, fig.width=7, fig.height=4}
+# Histograma de A2 con la media, la mediana y el límite de 16 años marcados
+ggplot(credit.Datos.Train, aes(x = A2)) +
+  geom_histogram(bins = 30, fill = "steelblue", alpha = 0.6, colour = "white") +
+  geom_vline(xintercept = mean(credit.Datos.Train$A2, na.rm = TRUE), linetype = "dashed") +
+  geom_vline(xintercept = median(credit.Datos.Train$A2, na.rm = TRUE), linetype = "dotted") +
+  geom_vline(xintercept = 16, colour = "red") +
+  geom_rug(alpha = 0.3) +
+  labs(title = "Distribución de A2 (entrenamiento)",
+       subtitle = "Discontinua: media · Punteada: mediana · Roja: 16 años",
+       x = "A2", y = "Número de solicitudes")
+```
+
+El histograma muestra que la mayoría de solicitantes tienen entre 20 y 40 años, y que a partir de ahí el número de solicitudes va bajando poco a poco hasta los 80 años. La media, representada como la línea discontinua, queda a la derecha de la mediana, representada como la línea punteada. Esto confirma que la distribución es asimétrica hacia la derecha, confirmando lo que vimos anteriormente en el gráfico Q-Q. La línea roja marca los 16 años, y a su izquierda se ven los pocos casos que se quedan por debajo de ese límite.
+
+```{r eda-a-A2-boxplot, fig.width=6, fig.height=4}
+# Diagrama de caja de A2 para cada clase: muestra la mediana, los cuartiles y los valores atípicos
+ggplot(credit.Datos.Train, aes(x = Class, y = A2, fill = Class)) +
+  geom_boxplot(alpha = 0.6) +
+  labs(title = "A2 según la clase (entrenamiento)", x = "Clase", y = "A2")
+```
+
+En el diagrama de caja podemos ver que las solicitudes aprobadas tienen una edad un poco mayor que las rechazadas, aunque las dos cajas se solapan bastante. Esto quiere decir que A2 aporta información para predecir la clase, pero mucho menos que A9.
+
+Además, se pueden ver unos puntos sueltos por encima de las cajas, sobre todo en las solicitudes de `no`, que el diagrama marca como valores atípicos. Sin embargo, cabe destacar que un valor atípico es distinto de un error porque, por ejemplo, una persona de 70 u 80 años que solicite una tarjeta es posible, por lo que no consideramos la opción de eliminar estos valores. En cambio, los valores por debajo de 16 años sí son candidatos a ser tratados en el preproceso, porque contradicen la información del enunciado.  
+
+
+#### Predictor A15
+
+```{r eda-a-A15-resumen}
+# Resumen de A15: mínimo, cuartiles, media y máximo
+summary(credit.Datos.Train$A15)
+
+# Proporción de solicitudes con A15=0
+mean(credit.Datos.Train$A15 == 0)
+
+# Mediana de A15 en cada clase
+tapply(credit.Datos.Train$A15, credit.Datos.Train$Class, median)
+```
+
+A15 es la variable más asimétrica del conjunto.
+En el gráfico Q-Q de A15, generado en el apartado anterior, la mayoría de los puntos parecen coincidir con la recta, pero es un efecto de la escala: como el eje llega hasta 100000, todos los valores menores de unos pocos miles se ven pegados a cero. La asimetría se ve en los puntos aislados del extremo derecho y, sobre todo, en la diferencia entre la mediana y la media.
+
+La mitad de las solicitudes tienen un valor de 4 o menos, pero la media es de 1103 porque hay unos pocos valores muy grandes, que llegan hasta 100000. Además, el 43,7 % de las solicitudes tienen un 0 en esta variable. Por otro lado, al comparar las medianas por clase se ve una diferencia muy grande en las solicitudes aprobadas, puesto que la mediana es 234, mientras que en las rechazadas es 1.
+
+```{r eda-a-A15-histogramas, fig.width=10, fig.height=4}
+# Histograma de A15 en su escala original y tras aplicar log10(A15 + 1)
+# Creamos una tabla con los valores originales y los transformados, indicando en "escala" cuál es cuál
+a15 <- data.frame(
+  valor  = c(credit.Datos.Train$A15, log10(credit.Datos.Train$A15 + 1)),
+  escala = rep(c("A15 original", "log10(A15 + 1)"), each = nrow(credit.Datos.Train)))
+
+ggplot(a15, aes(x = valor)) +
+  geom_histogram(bins = 30, fill = "steelblue", alpha = 0.6, colour = "white") +
+  facet_wrap(~ escala, scales = "free") +
+  labs(title = "Distribución de A15 antes y después de la transformación logarítmica",
+       x = "Valor", y = "Número de solicitudes")
+```
+
+En el histograma de la izquierda, con los valores originales, casi todas las solicitudes quedan en una sola barra cerca de cero y los valores grandes apenas se ven, por lo que es muy difícil interpretar la distribución. 
+
+Para solucionarlo hemos aplicado el logaritmo en base 10. Como el logaritmo de 0 no existe y A15 tiene muchos ceros, sumamos 1 antes de aplicarlo, de forma que los ceros siguen valiendo 0. En el histograma de la derecha se ve que, tras la transformación, los valores quedan entre 0 y 5 y se reparten mucho mejor, aunque se sigue viendo una barra alta en 0 por todas las solicitudes con valores de 0 en A15.
+
+```{r eda-a-A15-boxplot, fig.width=6, fig.height=4}
+# Diagrama de caja de A15 por clase, en escala logarítmica para que los valores extremos no aplasten las cajas
+ggplot(credit.Datos.Train, aes(x = Class, y = log10(A15 + 1), fill = Class)) +
+  geom_boxplot(alpha = 0.6) +
+  labs(title = "log10(A15 + 1) según la clase (entrenamiento)", x = "Clase", y = "log10(A15 + 1)")
+```
+
+Gracias a la transformación, en el diagrama de caja podemos comparar A15 entre las dos clases, algo que con los valores originales no sería posible porque los valores extremos aplastarían las cajas. Se ve que las solicitudes aprobadas tienen valores de A15 bastante más altos que las rechazadas, es decir, la mediana de las aprobadas está en torno a 2,4 (unos 230 en la escala original), mientras que la de las rechazadas está cerca de 0,3 (un valor de 1). Ambas cajas empiezan en 0 por la gran cantidad de ceros, pero los valores más altos de A15 aparecen solo en solicitudes aprobadas.
+
+Por tanto, A15 es una buena candidata para aplicar la transformación `log10(A15 + 1)` en el preproceso. Esta reduce el efecto de los valores extremos sin eliminarlos, y deja la variable en una escala parecida a la de las demás.
+
