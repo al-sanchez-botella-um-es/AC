@@ -18,7 +18,8 @@ knitr::opts_chunk$set(echo = TRUE)
 # Librerías necesarias para toda la práctica
 library(caret)   # entrenamiento de modelos y preprocesado
 library(RANN)    # necesaria para knnImpute (preprocesado)
-
+library(ggfortify)  # autoplot() para el biplot del PCA
+library(gridExtra)  # grid.arrange() para los gráficos de PVE
 
 # Carga de datos de crx.data
 credit <- read.csv(file.path(".", "crx.data"), 

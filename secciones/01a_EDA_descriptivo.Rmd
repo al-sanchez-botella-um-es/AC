@@ -265,4 +265,3 @@ ggplot(credit.Datos.Train, aes(x = Class, y = log10(A15 + 1), fill = Class)) +
 Gracias a la transformación, en el diagrama de caja podemos comparar A15 entre las dos clases, algo que con los valores originales no sería posible porque los valores extremos aplastarían las cajas. Se ve que las solicitudes aprobadas tienen valores de A15 bastante más altos que las rechazadas, es decir, la mediana de las aprobadas está en torno a 2,4 (unos 230 en la escala original), mientras que la de las rechazadas está cerca de 0,3 (un valor de 1). Ambas cajas empiezan en 0 por la gran cantidad de ceros, pero los valores más altos de A15 aparecen solo en solicitudes aprobadas.
 
 Por tanto, A15 es una buena candidata para aplicar la transformación `log10(A15 + 1)` en el preproceso. Esta reduce el efecto de los valores extremos sin eliminarlos, y deja la variable en una escala parecida a la de las demás.
-

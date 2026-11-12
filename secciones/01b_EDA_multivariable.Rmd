@@ -1,6 +1,196 @@
----
-title: "01b_EDA_multivariable"
-output: html_document
----
-
 ## Análisis multivariable
+
+En este apartado estudiamos la relación de la clase con todos los predictores a la vez y comprobamos con un PCA si las dos clases se pueden separar en pocas dimensiones. Todo se hace sobre el conjunto de entrenamiento.
+
+### Relación de clase con cada predictor
+
+Para no multiplicar las figuras, hacemos un único gráfico para los 9 predictores categóricos y otro para los 6 numéricos, con un panel por predictor.
+
+```{r multi-categoricas, fig.height=8, fig.width=10}
+# Formato "largo": una fila por (solicitud, variable) con su valor y su clase.
+# Los NA se muestran como una categoría más ("NA") para no perder esas solicitudes.
+cat.clase <- do.call(rbind, lapply(vars.categoricas, function(v)
+  data.frame(cat.largo,
+             Class    = credit.Datos.Train$Class)))
+
+# Barras apiladas al 100 %: proporción de si/no dentro de cada categoría
+ggplot(cat.clase, aes(x = valor, fill = Class)) +
+  geom_bar(position = "fill") +
+  facet_wrap(~ factor(variable, levels = vars.categoricas), scales = "free") +
+  labs(title = "Clase según cada predictor categórico (entrenamiento)",
+       x = "Categoría", y = "Proporción de solicitudes", fill = "Clase")
+```
+
+En las categóricas, A9 es con diferencia la que más separa las clases: el 79 % de las solicitudes con `t` se aprueban frente al 7 % con `f`. Le sigue A10, con un 72 % de aprobadas con `t` frente a un 25 % con `f`. En el extremo opuesto, A12 no aporta nada por sí sola: se aprueba un 44 % con `f` y un 45 % con `t`, y en A1 las diferencias entre `a` (48 %) y `b` (44 %) son pequeñas. A13 está dominada por `g` (528 casos, 46 % de aprobadas), así que las demás categorías (`s`: 26 % en 50 casos; `p`: 8 casos) apenas pesan. A4 (y A5, que es la misma información) separa algo: con `y` se aprueba un 26 % y con `u` un 50 %. Por último, A6 y A7 muestran diferencias grandes entre categorías (por ejemplo, en A6 `x` llega al 82 % y `ff` baja al 14 %), pero muchas barras corresponden a muy pocos casos (`o` en A7 tiene un solo ejemplo, con el 100 % de aprobadas), por lo que no hay que sacar conclusiones de ellas sin agrupar antes las categorías poco frecuentes.
+
+```{r multi-numericas, fig.height=7, fig.width=10}
+# Formato "largo" para los 6 predictores numéricos.
+num.clase <- do.call(rbind, lapply(vars.numericas, function(v)
+  data.frame(variable = v,
+             valor    = credit.Datos.Train[[v]],
+             Class    = credit.Datos.Train$Class)))
+# Ordenamos las graficas
+num.clase$variable <- factor(num.clase$variable, levels = unique(num.clase$variable))
+
+ggplot(na.omit(num.clase), aes(x = Class, y = valor, fill = Class)) +
+  geom_boxplot(alpha = 0.6) +
+  facet_wrap(~ variable, scales = "free_y") +
+  labs(title = "Predictores numéricos según la clase (entrenamiento)",
+       x = "Clase", y = "Valor") +
+  theme(legend.position = "none")
+```
+
+```{r multi-numericas-log, fig.height=7, fig.width=10}
+# Formato "largo" para los 6 predictores numéricos.
+num.clase <- do.call(rbind, lapply(vars.numericas, function(v)
+  data.frame(variable = v,
+             valor    = credit.Datos.Train[[v]],
+             Class    = credit.Datos.Train$Class)))
+
+# A2 se deja en su escala original (edad). El resto son muy asimétricas y con muchos
+# ceros (apartado de predictores numéricos), así que se representan con log10(x + 1)
+# para que los valores extremos no aplasten las cajas.
+num.clase$valor.graf <- ifelse(num.clase$variable == "A2",
+                               num.clase$valor, log10(num.clase$valor + 1))
+num.clase$variable <- ifelse(num.clase$variable == "A2", "A2",
+                             paste0("log10(", num.clase$variable, " + 1)"))
+num.clase$variable <- factor(num.clase$variable, levels = unique(num.clase$variable))
+
+ggplot(na.omit(num.clase), aes(x = Class, y = valor.graf, fill = Class)) +
+  geom_boxplot(alpha = 0.6) +
+  facet_wrap(~ variable, scales = "free_y") +
+  labs(title = "Predictores numéricos según la clase (entrenamiento)",
+       x = "Clase", y = "Valor (A2 original, resto en log10(x + 1))") +
+  theme(legend.position = "none")
+```
+
+En las numéricas, la variable que más diferencia las clases es A15, con medianas de 234 en las aprobadas y 1 en las rechazadas, seguida de A8 (mediana de 2 frente a 0,4), A11 (2 frente a 0) y A3 (4,25 frente a 2,3). A2 muestra una diferencia pequeña (mediana de 30,7 frente a 27,6 años) y A14 apenas se distingue entre clases (medianas de 120 en las aprobadas y 176 en las rechazadas), por lo que ambas se solapan mucho entre clases.
+
+### Análisis de componentes principales (PCA)
+
+El PCA solo admite variables numéricas, por lo que lo hacemos con los 6 predictores numéricos (A2, A3, A8, A11, A14 y A15), centrados y escalados (`scale. = TRUE`). El escalado es necesario porque las varianzas de estas variables son muy distintas.
+
+```{r pca-preparar}
+# Data frame solo con las 6 columnas numéricas
+Numeros <- credit.Datos.Train[vars.numericas]
+
+# Varianza de cada variable (na.rm = TRUE porque A2 y A14 tienen NA)
+apply(Numeros, 2, var, na.rm = TRUE)
+```
+
+Las varianzas van desde 12,1 (A8) hasta unos 31,6 millones (A15), pasando por 31.439 (A14). Esta diferencia se debe a la escala en que se mide cada variable y no a que unas contengan más información. Sin escalar, A15 dominaría el primer componente solo por su magnitud.
+
+Antes de calcular el PCA miramos cómo se relacionan las variables entre sí. Como A2 y A14 tienen valores desconocidos, usamos `pairwise.complete.obs`.
+
+```{r pca-correlaciones, echo=FALSE, fig.height=5, fig.width=5}
+corrplot::corrplot(cor(Numeros, use = "pairwise.complete.obs"))
+```
+
+El gráfico de correlaciones muestra lo siguiente:
+
+- A2, A3, A8 y A11 están correlacionadas positivamente de forma moderada (entre 0,2 y 0,4). La más fuerte es A2 con A8 (0,40). Forman un grupo que tiende a subir junto.
+- A14 tiene correlaciones negativas y pequeñas con las demás, la más visible con A3 (-0,26).
+- A15 casi no se correlaciona con ninguna.
+
+Ninguna correlación es alta, así que no hay variables redundantes entre las numéricas y las variables aportan información bastante independiente.
+
+#### PCA con las filas completas
+
+El PCA no admite nulos. Solo A2 (12) y A14 (13) tienen NA entre las numéricas, así que para esta primera prueba usamos las 562 solicitudes con las 6 variables completas (se descartan 24).
+
+```{r pca-calculo}
+# Filas con las 6 numéricas completas
+completas <- complete.cases(Numeros)
+
+# PCA con las variables centradas y escaladas
+pca_result <- prcomp(Numeros[completas, ], scale. = TRUE)
+
+# El signo de un componente es arbitrario: lo giramos (loadings y puntuaciones a la vez)
+# para que la suma de los loadings de cada componente sea positiva
+signos <- sign(colSums(pca_result$rotation))
+pca_result$rotation <- sweep(pca_result$rotation, 2, signos, "*")
+pca_result$x        <- sweep(pca_result$x,        2, signos, "*")
+
+# Desviación típica, proporción de varianza explicada (PVE) y PVE acumulada
+summary(pca_result)
+
+# Loadings de cada componente
+round(pca_result$rotation, 3)
+```
+
+**Número de componentes.**
+
+```{r pca-scree, echo=FALSE, fig.height=4, fig.width=8}
+PVE <- pca_result$sdev^2 / sum(pca_result$sdev^2)
+comp <- seq_along(PVE)
+
+PVEplot <- ggplot(data.frame(comp, PVE), aes(comp, PVE)) +
+  geom_point() + geom_line() +
+  xlab("Componente principal") + ylab("PVE") +
+  ggtitle("Scree plot") + ylim(0, 1)
+
+cumPVE <- ggplot(data.frame(comp, PVE.acum = cumsum(PVE)), aes(comp, PVE.acum)) +
+  geom_point() + geom_line() +
+  xlab("Componente principal") + ylab(NULL) +
+  ggtitle("Scree plot acumulado") + ylim(0, 1)
+
+grid.arrange(PVEplot, cumPVE, ncol = 2)
+```
+
+En el scree plot se ve una caída clara de PC1 (33 %) a PC2 (18 %), y a partir de ahí la curva baja de forma suave (16 %, 13 %, 11 % y 9 %), sin un codo claro. Con el criterio de Kaiser (desviación típica mayor que 1) nos quedaríamos con PC1 y PC2; PC3 queda justo por debajo (valor propio de 0,97). En el gráfico acumulado, 2 componentes explican el 51 % de la variabilidad, 3 el 67 %, 4 el 80 % y 5 el 91 %, por lo que con el umbral típico del 80 % harían falta 4.
+
+Según el criterio, necesitaríamos entre 2 y 4 componentes. No hay un salto claro, porque las variables aportan información bastante independiente (como vimos en las correlaciones) y el PCA comprime poco. Con 6 variables y 4 componentes para llegar al 80 %, no se gana mucho frente a conservar las 6.
+
+**Interpretación de PC1 y PC2.**
+
+- **PC1 (33,0 %):** A8 (0,54), A3 (0,49), A2 (0,45) y A11 (0,44) pesan con el mismo signo, A14 pesa en sentido contrario (-0,26) y A15 apenas aporta (0,10). Es un eje "general" que sube cuando suben A2, A3, A8 y A11.
+- **PC2 (17,9 %):** lo dominan A15 (0,74) y A14 (0,65), y el resto casi no pesa (máximo 0,12). Recoge lo que distingue a los solicitantes en A14 y A15 una vez descontado PC1.
+
+**Biplot coloreado por la clase.**
+
+```{r pca-biplot, echo=FALSE, fig.height=6, fig.width=8}
+autoplot(pca_result, data = credit.Datos.Train[completas, ],
+         scale = 0, colour = "Class",
+         loadings = TRUE, loadings.colour = "blue",
+         loadings.label = TRUE, loadings.label.size = 3) +
+  labs(title = "Biplot PC1-PC2 coloreado por clase (filas completas)", colour = "Clase")
+```
+
+En el biplot, A2, A3, A8 y A11 apuntan juntas hacia la derecha, lo que confirma que forman un grupo correlacionado que define PC1. A14 apunta hacia arriba y a la izquierda, en sentido contrario a ese grupo, y A15 casi hacia arriba, con lo que ambas definen PC2. Las solicitudes rechazadas forman un grupo compacto cerca del origen y a la izquierda, mientras que las aprobadas se dispersan más hacia la derecha, en la dirección del grupo de A2, A3, A8 y A11. Una parte de la nube queda aplastada cerca del origen por unas pocas solicitudes muy alejadas, que son valores extremos de A15 y A14.
+
+#### PCA con los nulos tratados
+
+```{r pca-nulos, eval=FALSE}
+# PENDIENTE: repetir cuando esté el tratamiento de nulos de Ana.
+# Sustituir Numeros.imp por las 6 numéricas con los nulos tratados (586 filas)
+pca_imp <- prcomp(Numeros.imp, scale. = TRUE)
+summary(pca_imp)
+round(pca_imp$rotation, 3)
+```
+
+### Interpretación del PCA
+
+Resultados obtenidos con las 562 solicitudes completas.
+
+```{r pca-clases, echo=F}
+# Media y desviación típica de PC1 y PC2 en cada clase
+tabla.clases <- aggregate(pca_result$x[, 1:2],
+                          by = list(Class = credit.Datos.Train$Class[completas]),
+                          FUN = function(x) round(c(media = mean(x), sd = sd(x)), 2))
+
+# Aplanamos las columnas de tipo matriz para poder mostrar la tabla
+knitr::kable(do.call(data.frame, tabla.clases))
+```
+
+**¿Sirve el PCA para ver la separabilidad de las clases?** 
+
+Solo de forma parcial. PC1 y PC2 recogen el 51 % de la variabilidad, así que el biplot muestra solo la mitad de la información. Hay cierta separación a lo largo de PC1 (media de -0,53 en las rechazadas y de 0,64 en las aprobadas), pero ambas clases se solapan en la zona central y PC2 apenas las distingue (medias de -0,11 y 0,13). Que haya solape en este plano no significa que las clases no sean separables: el PCA solo usa las 6 numéricas y busca la máxima varianza, no la separación entre clases, y deja fuera las categóricas, como A9, que por sí sola acierta el 85,7 %.
+
+**¿Cómo se interpretan PC1 y PC2?**
+
+- **PC1 (33,0 %):** A8 (0,54), A3 (0,49), A2 (0,45) y A11 (0,44) pesan con el mismo signo, A14 pesa en sentido contrario (-0,26) y A15 apenas aporta (0,10). Es un eje "general" que sube cuando suben A2, A3, A8 y A11 a la vez, y es el que más se relaciona con la clase: a la derecha hay más solicitudes aprobadas.
+- **PC2 (17,9 %):** lo dominan A15 (0,74) y A14 (0,65), y el resto casi no pesa (máximo 0,12). Recoge lo que distingue a los solicitantes en A14 y A15 una vez descontado PC1.
+
+El signo de un componente es arbitrario: hemos girado cada uno para que la suma de sus loadings sea positiva, por lo que lo importante son los pesos relativos entre variables.
+
+**Conclusión.** Con 4 componentes para llegar al 80 % de la varianza, el PCA no reduce mucho la dimensión de estos datos. De cara al modelado, parece más razonable conservar las 6 numéricas (valorando la transformación logarítmica de las más asimétricas) que usar el PCA como preproceso. Esta conclusión es provisional hasta repetir el análisis con los nulos tratados.
