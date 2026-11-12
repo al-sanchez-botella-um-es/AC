@@ -1,0 +1,168 @@
+# Preproceso y Feature Engineering 
+En esta sección prepararemos los datos para los modelos predictivos. Generaremos dos versiones del conjunto de entrenamiento: una con preprocesamiento básico y otra con preprocesamiento avanzado.
+
+## Tratamiento de valores y Transformación
+El dataset presenta valores nulos en el conjunto de entrenamiento. Dado que solo tenemos 586 ejemplos de entrenamiento, descartar todas las filas con algún dato faltante supondría perder mucha información útil. De hecho, el análisis exploratorio detectó 6 solicitudes a las que les faltan 5 valores simultáneamente. Pese a ello, para el preprocesado simple (`credit.Train.prep1`), optamos por mantener estas filas y rellenarlas igual que el resto, ya que solo suponen un 1 % del entrenamiento. Además, al rellenar con la moda, A4 recibe u y A5 recibe g, la pareja que siempre aparece junta, por lo que se mantiene la coherencia entre ambas variables.
+
+Utilizamos la mediana para reemplazar los nulos en variables numéricas, ya que no se ve afectada por valores extremos. Por otro lado, para las variables categóricas, aplicamos la moda. 
+
+**Tratamiento de edades inválidas (A2):**
+El análisis monovariable detectó valores en la variable `A2` (edad) inferiores a 16 años, lo cual contradice el enunciado, que indica que en el país de origen de los datos se puede tener tarjeta desde los 16 años. Hemos transformado estos casos anómalos a nulos (`NA`) para que sean corregidos automáticamente por nuestra imputación de la mediana.
+
+
+**Justificación de la transformación matemática y categórica:**
+En el análisis de A15 vimos que `log10(A15 + 1)` reduce el efecto de sus valores extremos. Como todas las variables numéricas son asimétricas hacia la derecha, en lugar de transformar solo A15 aplicamos a todas la transformación Yeo-Johnson, que, a diferencia de Box-Cox, admite valores iguales a cero. Por otro lado, el EDA sugirió agrupar categorías poco frecuentes en A6 y A7. No las agrupamos porque agrupar niveles supone una pérdida de información y el número de solicitudes afectadas es muy pequeño. Si los modelos tuvieran problemas con estas categorías, se revisaría esta decisión
+
+
+
+```{r eda-preproceso-tratamientoValores}
+#Pasamos los datos originales a un data frame.
+datos_train <- as.data.frame(credit.Datos.Train)
+
+#Transformamos los signos ? en valores NA.
+#Esto es necesario ya que R sí identifica los valores NA.
+datos_train[datos_train == "?"] <- NA
+
+# Necesario type.convert para transformar las columnas character a numéricas y factores, porque las columnas numéricas que tenían “?” siguen siendo character y se van a ignorar
+datos_train <- type.convert(datos_train, as.is = FALSE)
+
+# Tratamiento de valores anómalos en A2 (Edades < 16) transformándolos a NA
+datos_train$A2[which(datos_train$A2 < 16)] <- NA
+
+# Aislar la variable objetivo (Class) para que no sea alterada por caret sin querer.
+#Los predictores son variables que utilizaremos para realizar las predicciones.
+predictores <- datos_train[, names(datos_train) != "Class", drop = FALSE]
+clase <- datos_train$Class
+
+# Calcula la moda para sustituir los NA de las variables categóricas.
+moda <- function(v) {
+  uniqv <- na.omit(unique(v))
+  uniqv[which.max(tabulate(match(v, uniqv)))]
+}
+```
+
+```{r eda-proproceso-simple}
+# =====================================================================
+# PREPROCESADO 1
+# =====================================================================
+
+#Calculamos la mediana de cada variable numérica.
+#YeoJohnson para reducir la asimetría de las variables numéricas
+
+prep_basico <- preProcess(predictores, method = c("medianImpute", "YeoJohnson"))
+
+#Aplicamos las medianas calculadas y obtenemos un nuevo conjunto de predictores.
+predictores_prep1 <- predict(prep_basico, predictores)
+
+# Rellenar las variables categóricas con la moda recorriendo todas las columnas
+for (col in names(predictores_prep1)) {
+  if (!is.numeric(predictores_prep1[[col]])) {
+    # Usamos predictores original para calcular la moda
+    predictores_prep1[is.na(predictores_prep1[[col]]), col] <- moda(predictores[[col]])
+  }
+}
+
+#Por último, unimos los predictores procesados con la variable objetivo original.
+credit.Train.prep1 <- cbind(predictores_prep1, Class = clase)
+
+# APLICAR PREPROCESADO 1 AL TEST
+datos_test <- as.data.frame(credit.Datos.Test)
+
+datos_test <- type.convert(datos_test, as.is = FALSE)
+
+# Igualamos los niveles de los factores del TEST a los del TRAIN.
+# Si aparece un nivel que no está en TRAIN, pasa a ser NA y se imputa con la moda.
+for (col in names(datos_test)) {
+  if (is.factor(datos_train[[col]])) {
+    datos_test[[col]] <- factor(datos_test[[col]], levels = levels(datos_train[[col]]))
+  }
+}
+
+# Tratamiento de valores anómalos en A2 donde las Edades < 16 en Test
+datos_test$A2[which(datos_test$A2 < 16)] <- NA
+
+predictores_test <- datos_test[, names(datos_test) != "Class", drop = FALSE]
+clase_test <- datos_test$Class
+
+# Aplicamos el preProcess calculado en TRAIN al TEST
+predictores_test_prep1 <- predict(prep_basico, predictores_test)
+
+# Rellenamos nulos categóricos en TEST usando la moda que calculamos en TRAIN
+for (col in names(predictores_test_prep1)) {
+  if (!is.numeric(predictores_test_prep1[[col]])) {
+    # CUIDADO AQUI: Modificamos predictores_test_prep1, no predictores_prep1
+    predictores_test_prep1[is.na(predictores_test_prep1[[col]]), col] <- moda(predictores[[col]])
+  }
+}
+
+credit.Test.prep1 <- cbind(predictores_test_prep1, Class = clase_test)
+```
+
+Inicialmente, diseñamos un preprocesamiento complejo para nuestro segundo conjunto de datos. Este incluía la imputación de nulos mediante k-Vecinos más Cercanos (`knnImpute`), así como el centrado (`center`) y escalado (`scale`) de las variables numéricas para normalizar sus distribuciones.
+
+1. **Invarianza a la escala:** El algoritmo gbm basa su aprendizaje en ensamblajes de árboles de decisión. Los modelos basados en árboles realizan cortes ortogonales en el espacio de características y, por tanto, no son sensibles a la escala ni a la varianza de los datos numéricos. 
+Si aplicaramos centrado y escalado supondría un coste computacional que no aportaría mejoras al modelo.
+
+2. **Aislamiento del experimento:** El objetivo de tener dos preprocesados es comparar su rendimiento. Si P2 utiliza una imputación distinta (kNN en lugar de mediana) y al mismo tiempo elimina variables, no sabremos a qué factor atribuir la mejora o empeoramiento del modelo.
+
+Por ello, hemos redefinido nuestro Preprocesado 2 (`credit.Train.prep2`). Y a partir de ahora, mantendrá el mismo tipo de limpieza e imputación que P1, pero elimina la variable A4. Como comprobamos en el análisis de los predictores categóricos, A4 y A5 contienen la misma información con distintas etiquetas. Eliminamos A4 en lugar de A5 porque tiene un valor posible (t) que nunca aparece en el entrenamiento.
+
+De modo, que podremos aislar y medir el impacto real de eliminar información redundante en el algoritmo gbm.
+
+```{r eda-proproceso-complejo}
+# =====================================================================
+# PREPROCESADO 2 (DEFINITIVO)
+# =====================================================================
+# P2 es idéntico a P1, pero sin la variable redundante A4.
+
+# Para Train
+credit.Train.prep2 <- credit.Train.prep1
+credit.Train.prep2$A4 <- NULL
+
+# Para Test
+credit.Test.prep2 <- credit.Test.prep1
+credit.Test.prep2$A4 <- NULL
+```
+
+
+## Comprobación de nulos
+
+```{r eda-comprobacion-nulos}
+colSums(is.na(credit.Train.prep1))
+colSums(is.na(credit.Train.prep2))
+colSums(is.na(credit.Test.prep1))
+colSums(is.na(credit.Test.prep2))
+```
+
+Todas las columnas de los cuatro conjuntos tienen 0 valores nulos, ya que la imputación cubre todas las variables que los tenían.
+
+
+## Detección de Variables sin Varianza 
+
+Si una variable carece de varianza o su varianza es cercana a cero, significa que casi todos sus elementos comparten el mismo valor. En estos casos, lo mejor es eliminarla del conjunto de datos, ya que no aporta información útil al algoritmo para clasificar.
+
+```{r eda-no-varianza}
+noVarianza <- nearZeroVar(
+  predictores,
+  saveMetrics = TRUE
+)
+
+noVarianza
+```
+Como se puede observar en la tabla generada, todas las variables presentan el valor FALSE en la columna nzv. Por consiguiente, confirmamos que todos los predictores originales poseen la variabilidad suficiente. Basándonos en esta conclusión, no eliminaremos ninguna columna por falta de información.
+
+Como ya eliminamos A4 anteriormente por redundancia, el test de varianza nos confirma que no es necesario eliminar ninguna columna adicional por falta de información. Con esto, nuestros conjuntos de datos quedan listos para la Fase 2.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
