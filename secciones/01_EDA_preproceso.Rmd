@@ -1,15 +1,21 @@
 # Preproceso y Featuring Engineering 
 En esta sección prepararemos los datos para los modelos predictivos. Generaremos dos versiones del conjunto de entrenamiento: una con preprocesamiento básico y otra con preprocesamiento avanzado.
 
-## Tratamiento de valores
-El dataset presenta valores nulos en el conjunto de entrenamiento. 
-Dado que solo tenemos 586 ejemplos de entrenamiento, descartar todas las filas con algún dato faltante supondría perder mucha información útil
-Por lo que, para el preprocesado simple o credit.Train.prep1 ,optamos por reemplazar los datos que faltan. 
+## Tratamiento de valores y Transformación
+El dataset presenta valores nulos en el conjunto de entrenamiento. Dado que solo tenemos 586 ejemplos de entrenamiento, descartar todas las filas con algún dato faltante supondría perder mucha información útil. De hecho, el análisis exploratorio detectó 6 solicitudes a las que les faltan 5 valores simultáneamente. Pese a ello, para el preprocesado simple (`credit.Train.prep1`), optamos por mantener estas filas y reemplazar los datos que faltan mediante imputación.
 
-Utilizamos la mediana para reemplazar los nulos en variables numéricas, ya que la mediana no se ve afectada por valores extremos, a diferencia de la media.
-Por otro lado, para las variables categóricas, aplicamos la moda.Se sustituye por el valor más frecuente de la columna.
+Utilizamos la mediana para reemplazar los nulos en variables numéricas, ya que no se ve afectada por valores extremos. Por otro lado, para las variables categóricas, aplicamos la moda. 
 
-Para el preprocesado complejo o credit.Train.prep2, utilizaremos k-vecinos más cercanos o kNN para las numéricas, ya que aprovecha la información y patrones entre las variables para predecir los nulos y poder estimar el valor basándose en los casos más similares.
+Para el preprocesado complejo o (`credit.Train.prep2`), utilizaremos k-vecinos más cercanos o kNN para las numéricas, ya que aprovecha la información y patrones entre las variables para predecir los nulos y poder estimar el valor basándose en los casos más similares.
+
+
+**Tratamiento de edades inválidas (A2):**
+El análisis monovariable detectó valores en la variable `A2` (edad) inferiores a 16 años, lo cual es inválido según la lógica del negocio. Hemos transformado estos casos anómalos a nulos (`NA`) para que sean corregidos automáticamente por nuestra imputación de la mediana.
+
+
+**Justificación de la transformación matemática y categórica:**
+Como se evidenció en la sección del EDA (especialmente en `A14` y `A15`), los predictores numéricos muestran asimetría y largas colas hacia la derecha. Por ello, hemos aplicado la transformación de Yeo-Johnson de forma global mediante `preProcess()` para estabilizar la varianza. Por otro lado, el EDA sugirió agrupar categorías poco frecuentes en `A6` y `A7`. Sin embargo, dado que nuestro modelo predictivo (`gbm`) se basa en árboles de decisión que son robustos ante la alta cardinalidad (simplemente ignoran las ramas sin ganancia de información), hemos decidido mantener su granularidad original.
+
 
 
 ```{r eda-preproceso-tratamientoValores}
@@ -20,7 +26,10 @@ datos_train <- as.data.frame(credit.Datos.Train)
 #Esto es necesario ya que R sí identifica los valores NA.
 datos_train[datos_train == "?"] <- NA
 
-#Necesario convert porque las columnas numéricas que tenían “?” siguen siendo character y se van a ignorar
+# Tratamiento de valores anómalos en A2 donde Edades < 16 para que R la detecte como numérica
+datos_train$A2[as.numeric(as.character(datos_train$A2)) < 16] <- NA
+
+# Necesario type.convert para transformar las columnas character a numéricas y factores, porque las columnas numéricas que tenían “?” siguen siendo character y se van a ignorar
 datos_train <- type.convert(datos_train, as.is = FALSE)
 
 # Aislar la variable objetivo (Class) para que no sea alterada por caret sin querer.
@@ -60,10 +69,16 @@ credit.Train.prep1 <- cbind(predictores_prep1, Class = clase)
 # --- APLICAR PREPROCESADO 1 AL TEST ---
 datos_test <- as.data.frame(credit.Datos.Test)
 datos_test[datos_test == "?"] <- NA
+
+# Tratamiento de valores anómalos en A2 donde las Edades < 16 en Test 
+datos_test$A2[datos_test$A2 < 16] <- NA
+
 datos_test <- type.convert(datos_test, as.is = FALSE)
 
 predictores_test <- datos_test[, names(datos_test) != "Class", drop = FALSE]
 clase_test <- datos_test$Class
+
+
 
 # Aplicamos el preProcess calculado en TRAIN al TEST
 predictores_test_prep1 <- predict(prep_basico, predictores_test)
@@ -77,6 +92,7 @@ for (col in names(predictores_test_prep1)) {
 }
 credit.Test.prep1 <- cbind(predictores_test_prep1, Class = clase_test)
 ```
+
 Inicialmente, diseñamos un preprocesamiento complejo para nuestro segundo conjunto de datos. Este incluía la imputación de nulos mediante k-Vecinos más Cercanos (`knnImpute`), así como el centrado (`center`) y escalado (`scale`) de las variables numéricas para normalizar sus distribuciones.
 
 ```{r eda-proproceso-complejo-version1, eval=FALSE} 
@@ -122,17 +138,18 @@ for (col in names(predictores_test_prep1)) {
 credit.Test.prep1 <- cbind(predictores_test_prep1, Class = clase_test)
 ```
 
-Sin embargo, al revisar en detalle el diseño experimental exigido para la Fase 2 y la naturaleza del algoritmo predictivo que vamos a utilizar gbm(Gradient Boosting Machine), decidimos modificar nuestra estrategia para prep2 por dos motivos técnicos fundamentales:
+Sin embargo, al revisar en detalle el diseño experimental para la Fase 2 y la naturaleza del algoritmo que vamos a utilizar gbm(Gradient Boosting Machine), decidimos modificar nuestra estrategia para prep2 por dos motivos técnicos fundamentales:
 
-### Invarianza a la escala, el algoritmo gbm basa su aprendizaje en ensamblajes de árboles de decisión. Los modelos basados en árboles realizan cortes ortogonales en el espacio de características y, por tanto, no son sensibles a la escala ni a la varianza de los datos numéricos. Aplicar centrado y escalado supondría un coste computacional innecesario que no aportaría mejoras al modelo.
+1. **Invarianza a la escala: El algoritmo gbm basa su aprendizaje en ensamblajes de árboles de decisión. Los modelos basados en árboles realizan cortes ortogonales en el espacio de características y, por tanto, no son sensibles a la escala ni a la varianza de los datos numéricos. 
+Si aplicaramos centrado y escalado supondría un coste computacional que no aportaría mejoras al modelo.
 
-### Aislamiento del experimento: El objetivo de tener dos preprocesados es comparar su rendimiento. Si P2 utiliza una imputación distinta (kNN en lugar de mediana) y al mismo tiempo elimina variables, no sabremos a qué factor atribuir la mejora o empeoramiento del modelo.
+2. ** Aislamiento del experimento: El objetivo de tener dos preprocesados es comparar su rendimiento. Si P2 utiliza una imputación distinta (kNN en lugar de mediana) y al mismo tiempo elimina variables, no sabremos a qué factor atribuir la mejora o empeoramiento del modelo.
 
-Por consiguiente, hemos redefinido nuestro Preprocesado 2 (credit.Train.prep2). A partir de ahora, mantendrá el mismo tipo de limpieza e imputación que P1, pero aplicaremos una reducción de dimensionalidad eliminando la variable A4.
+Por ello, hemos redefinido nuestro Preprocesado 2 (`credit.Train.prep2`). Y a partir de ahora, mantendrá el mismo tipo de limpieza e imputación que P1, y además le aplicaremos una reducción eliminando la variable A4.
 
-De este modo, podremos aislar y medir el impacto real de eliminar información redundante en el algoritmo gbm.
+De modo, que podremos aislar y medir el impacto real de eliminar información redundante en el algoritmo gbm.
 
-```{r eda--proproceso-complejo-final}
+```{r eda-proproceso-complejo-final}
 # =====================================================================
 # PREPROCESADO 2 (DEFINITIVO)
 # =====================================================================
@@ -150,7 +167,7 @@ credit.Test.prep2$A4 <- NULL
 
 ## Para comprobar que ya no quedan nulos con 
 
-```{r eda-comprobacionNoNulos}
+```{r eda-comprobacion-no-nulos}
 
 colSums(is.na(credit.Train.prep1))
 
@@ -165,7 +182,7 @@ Como se observa, todas las columnas de ambos conjuntos tienen 0 valores nulos, p
 
 Si una variable carece de varianza o su varianza es cercana a cero, significa que casi todos sus elementos comparten el mismo valor. En estos casos, lo mejor es eliminarla del conjunto de datos, ya que no aporta información útil al algoritmo para clasificar.
 
-```{r eda-noVarianza}
+```{r eda-no-varianza}
 noVarianza <- nearZeroVar(
   predictores,
   saveMetrics = TRUE
