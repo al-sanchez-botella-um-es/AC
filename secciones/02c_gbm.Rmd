@@ -1,0 +1,31 @@
+## Entrenamiento de Gradient Boosting Machine (GBM)
+
+En esta sección evaluaremos el rendimiento del algoritmo *Stochastic Gradient Boosting* (`gbm`). 
+Este algoritmo pertenece a los modelos complejos y basa su aprendizaje en ensamblajes de árboles de decisión (boosting). Específicamente, entrena de forma secuencial varios modelos donde cada modelo posterior se ajusta tratando de corregir los errores de los modelos anteriores. 
+
+### 1. Encontrar hiperparámetros y ajustar modelo final
+Este algoritmo tiene cuatro hiperparámetros de configuración accesibles en Caret:
+*   `n.trees`: Se refiere al número de árboles a crear, ya que cada iteración de boosting genera un árbol que se añade al conjunto total.
+*   `interaction.depth`: La profundidad máxima por árbol.
+*   `shrinkage`: Se refiere a un parámetro que controla el crecimiento de los árboles.
+*   `n.minobsinnode`: El número de ejemplos que debe haber como mínimo, bajo un nodo, para que éste pueda considerarse un nodo hoja.
+
+Para encontrar la mejor combinación, diseñamos nuestra propia estrategia de búsqueda en malla (`grid search`). A diferencia de otros que mantienen las variables fijas, con `gbm` forzamos la variación de los cuatro hiperparámetros.
+
+```{r gbm-hiperparametros}
+# Vamos a entrenar nuestro modelo con:
+#method = "repeatedcv": Usaremos la técnica de Validación Cruzada Repetida
+#number = 10: dividimos en 10 trozos iguales los datos de training. Utilizando 9 para entrenar y 1 para examinar,probando todas las combinaciones.
+#repeats = 3: El proceso completo lo va a repetir 3 veces para que la estimación sea lo más realista posible sin que se sobreentrene.
+
+####TODO#### CAMBIAR el metodo, el numero y las veces que debe repetirse
+control_comun <- trainControl(method = "repeatedcv", number = 10, repeats = 3)
+
+# Se crea cruzando todas las combinaciones posibles de la instrucción anterior siguiendo la estructura indicada
+grid_gbm_inicial <- expand.grid(
+                        interaction.depth = c(1, 2), #Le dice al algoritmo que pruebe árboles de decisión que tengan una profundidad máxima de 1 nivel, y luego pruebe con árboles de 2 niveles.
+                        n.trees = floor((1:4) * 50), # Crea bosques de 50 árboles, de 100, de 150 y de 200 iteraciones.
+                        shrinkage = c(0.1, 0.001), # seria la tasa de aprendizaje y probara con 0.1 y con 0.001.
+                        n.minobsinnode = c(5, 10) # obliga a que las hojas nodo de los árboles tengan al menos 5 o 10 observaciones para evitar que el árbol se vuelva demasiado específico y el modelo se sobreentrene.
+)
+```
