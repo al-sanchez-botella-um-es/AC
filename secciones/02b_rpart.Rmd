@@ -1,0 +1,21 @@
+## Entrenamiento de Arbol de Decisión (rpart)
+
+### Por qué rpart
+
+En esta seccion evaluaremos el rendimiento del algoritmo basado en un arbol de decisión `rpart`, lo elegimos por 3 razones:
+
+- Primero, es un modelo muy interpretable: las reglas del árbol se pueden leer y comparar con lo que vimos en el análisis exploratorio.
+- Segundo, a diferencia de `lda` o `glm`, tiene un hiperparámetro que ajustar con `caret` (`cp`), lo que permite probar distintos valores y seleccionar el que ofrece mejores resultados.
+- Tercero, representa un paradigma distinto del de los otros dos modelos del grupo (la red neuronal y el gbm), así que la comparación final aporta más información. Además, al ser un modelo ligero, se entrena rápido.
+
+```{r rpart-parametros}
+# Hiperparámetros que caret expone para rpart
+modelLookup("rpart")
+```
+
+`cp` es el parámetro de complejidad: una división del árbol solo se acepta si mejora el ajuste en al menos `cp`. Con `cp` bajo el árbol crece mucho y tiende a sobreajustar; con `cp` alto se poda y puede quedarse corto.
+
+
+
+
+

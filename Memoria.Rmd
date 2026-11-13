@@ -21,6 +21,8 @@ library(RANN)    # necesaria para knnImpute (preprocesado)
 library(ggfortify)  # autoplot() para el biplot del PCA
 library(gridExtra)  # grid.arrange() para los gráficos de PVE
 
+library(rpart)
+
 # Carga de datos de crx.data
 credit <- read.csv(file.path(".", "crx.data"), 
                    header = FALSE,
@@ -81,6 +83,10 @@ nrow(credit.Datos.Test)
 
 ```{r child = file.path("secciones", "02a_red_neuronal.Rmd")}
 ```
+
+```{r child = file.path("secciones", "02b_rpart.Rmd")}
+```
+
 
 # Comparación de modelos y modelo final
 
