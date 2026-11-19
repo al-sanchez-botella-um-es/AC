@@ -15,6 +15,105 @@ modelLookup("rpart")
 
 `cp` es el parámetro de complejidad: una división del árbol solo se acepta si mejora el ajuste en al menos `cp`. Con `cp` bajo el árbol crece mucho y tiende a sobreajustar; con `cp` alto se poda y puede quedarse corto.
 
+### Entrenamiento
+
+Usamos el conjunto de entrenamiento preprocesado2 y el `control_comun` común del grupo (mismos pliegues para todos los modelos, de modo que los resultados se puedan comparar). Entrenamos con la interfaz `x`/`y` de `train()` para que el árbol trabaje con las variables originales (con `Class ~ .` las categóricas se convertirían en variables ficticias y el árbol mostraría nombres como `A9t`).
+
+```{r rpart-datos}
+predictores.rpart <- credit.Train.prep2[, names(credit.Train.prep2) != "Class"]
+clase.rpart       <- credit.Train.prep2$Class
+
+# Carpeta donde se guardan los modelos entrenados
+dir.create("modelos", showWarnings = FALSE)
+```
+
+```{r rpart-hiperparametro}
+# Vamos a entrenar nuestro modelo con:
+#method = "repeatedcv": Usaremos la técnica de Validación Cruzada Repetida
+#number = 10: dividimos en 10 trozos iguales los datos de training. Utilizando 9 para entrenar y 1 para examinar,probando todas las combinaciones.
+#repeats = 3: El proceso completo lo va a repetir 3 veces para que la estimación sea lo más realista posible sin que se sobreentrene.
+control_comun <- trainControl(method = "repeatedcv", number = 10, repeats = 3)
+
+# Solo se tiene un hiperpárametro
+grid_rpart_inicial <- expand.grid(
+                        cp = c(0, 0.0005, 0.001, 0.002, 0.005, 0.01,
+                               0.02, 0.05, 0.1, 0.2, 0.3)
+)
+```
+
+Los valores de cp que vamos a probar estarán entre 0 y 0.3, utilizando valores más pequeños al principio para explorar con mayor detalle los árboles menos restrictivos. Hemos establecido 0.3 como límite superior porque consideramos que valores mayores podrían resultar demasiado restrictivos para nuestro modelo. Cuando cp es 0, el árbol tiene mayor libertad para crecer, ya que no se exige una mejora mínima para realizar nuevas divisiones. En cambio, cuando cp aumenta, se exige una mayor mejora para aceptar cada división, por lo que el árbol será más pequeño y sencillo.
+
+### **Primera pasada: rejilla amplia de `cp`.**
+
+```{r, rpart-pasada1}
+set.seed(1234)
+modelo_rpart_1 = train(
+                        predictores.rpart, clase.rpart,
+                        tuneGrid = grid_rpart_inicial,
+                        trControl = control_comun,
+                        method = "rpart",
+                        metric = "Accuracy"
+)
+modelo_rpart_1
+
+```
+
+```{r, rpart-mejores-parametros}
+# Mostramos los mejores parámetros encontrados para afinar en el siguiente paso
+print(modelo_rpart_1$bestTune)
+
+```
+
+
+### **Segunda pasada: rejilla fina alrededor del mejor valor.** 
+
+La rejilla se construye entre los valores vecinos del mejor `cp` de la primera pasada.
+
+```{r rpart-pasada2}
+cp.mejor1 <- modelo_rpart_1$bestTune$cp
+cps       <- grid_rpart_inicial$cp
+i         <- which(cps == cp.mejor1)
+cp.min    <- cps[max(i - 1, 1)]
+cp.max    <- cps[min(i + 1, length(cps))]
+
+grid.cp2 <- data.frame(cp = sort(unique(round(seq(cp.min, cp.max, length.out = 21), 5))))
+
+
+set.seed(1234)
+modelo_rpart_2 <- train(x = predictores.rpart, y = clase.rpart,
+                        method = "rpart", metric = "Accuracy",
+                        tuneGrid = grid.cp2, trControl = control_comun)
+
+modelo_rpart_2
+```
+
+### Curva de accuracy frente a `cp`
+
+```{r rpart-curva, echo=FALSE, fig.height=4, fig.width=9}
+res1 <- modelo_rpart_1$results
+
+g1 <- ggplot(res1, aes(cp, Accuracy)) +
+  geom_line() + geom_point() +
+  geom_vline(xintercept = cp.mejor1, linetype = "dashed", colour = "red") +
+  scale_x_sqrt() +
+  labs(title = "Primera pasada (rejilla amplia)", x = "cp (escala raíz cuadrada)")
+
+g1
+```
+
+Con el entrenamiento podemos observar que la accuracy mejora progresivamente a medida que aumenta `cp`, pasando de un 82.99 % hasta alcanzar un 85.66 %. A partir de cp = 0.05, el rendimiento se mantiene constante hasta el límite superior de nuestra búsqueda (cp = 0.3).
+
+El modelo final es el primer entrenamiento.
+
+```{r rpart-final}
+modelo_rpart_final <- modelo_rpart_1
+```
+
+### Conclusiones
+
+Los resultados muestran que el mejor rendimiento se mantiene constante para todos los valores de cp entre 0.05 y 0.3, alcanzando un Accuracy del 85.66 % y un Kappa de 0.7148.
+
+Como aumentar cp dentro de este intervalo no produce cambios en el rendimiento, no consideramos necesario realizar una tercera pasada. Finalmente, seleccionamos cp = 0.3, al ser el mayor valor probado que mantiene los mejores resultados.
 
 
 
