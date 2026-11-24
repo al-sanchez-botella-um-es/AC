@@ -84,10 +84,10 @@ nrow(credit.Datos.Test)
 ```{r child = file.path("secciones", "02_entrenamiento.Rmd")}
 ```
 
-```{r child = file.path("secciones", "02a_red_neuronal.Rmd")}
+```{r child = file.path("secciones", "02b_rpart.Rmd")}
 ```
 
-```{r child = file.path("secciones", "02b_rpart.Rmd")}
+```{r child = file.path("secciones", "02a_red_neuronal.Rmd")}
 ```
 
 
