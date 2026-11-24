@@ -1,6 +1,6 @@
 ## Red neuronal
 
-El enunciado pide que uno de los modelos complejos sea una red neurona. Para este modelo usamos el método `nnet` de caret, que en la sesión de caret aparece como un modelo complejo.
+El enunciado pide que uno de los modelos complejos sea una red neuronal. Para este modelo usamos el método `nnet` de caret, que en la sesión de caret aparece como un modelo complejo.
 
 La red la entrenamos con el preprocesado 2 (`credit.Train.prep2`), que es el que ganó en GBM. 
 
@@ -13,32 +13,43 @@ Con `getModelInfo("nnet")$nnet$parameters` podemos ver que caret ajusta 2 hiperp
 
 ### Malla inicial
 
-Para la primera malla partimos de la que usa caret por defecto. Con `getModelInfo("nnet")$nnet$grid` vemos cómo la genera, y con `len = 3`, que es el valor por defecto, obtenemos las combinaciones que probaría:
+Para diseñar la primera malla partimos de la que usa caret por defecto. Con `getModelInfo("nnet")$nnet$grid` vemos cómo la genera, y con `len = 3`, que es el valor por defecto, obtenemos las combinaciones que probaría:
 
 ```{r nnet-malla-defecto}
 getModelInfo("nnet")$nnet$grid(x = NULL, y = NULL, len = 3)
 ```
-Como podemos ver, `size` toma 3 valores que son el 1, 3 y 5; y `decay` toma el 0, 0.1 y 0.0001.
-Vamos a usar estos valores para empezar, y según los resultados haremos una segunda malla más fina.
-También usamos la misma validación y semilla que en GBM para poer comparar los modelos después.
+
+Como podemos ver, `size` toma 3 valores, que son el 1, 3 y 5; y `decay` toma el 0, 0.1 y 0.0001.
+
+Esta malla es estrecha, y caretML advierte de que `nnet` es bastante sensible con los hiperparámetros, así que la ampliamos para que el mejor valor no se quede en un borde. En `size` llegamos hasta 10 neuronas para ver si una red más grande mejora. En `decay` usamos saltos de 10 en 10 (0.001, 0.01, 0.1), porque su efecto cambia por órdenes de magnitud, y añadimos 0.5 como penalización fuerte. Según los resultados haremos una segunda malla más fina alrededor del mejor valor.
+
+También usamos la misma validación y semilla que en GBM para poder comparar los modelos después.
 
 ```{r nnet-malla-inicial}
 # Misma validación que en GBM: validación cruzada de 10 pliegues repetida 3 veces
 control_comun <- trainControl(method = "repeatedcv", number = 10, repeats = 3)
 
-# Malla inicial con los valores que caret prueba por defecto en nnet
+# Malla inicial ampliada respecto a la de caret por defecto
 grid_nnet_inicial <- expand.grid(
-  size  = c(1, 3, 5),         # neuronas de la capa oculta
-  decay = c(0, 0.0001, 0.1)   # penalización de los pesos
+  size  = c(1, 3, 5, 7, 10),            # neuronas de la capa oculta
+  decay = c(0, 0.001, 0.01, 0.1, 0.5)   # penalización de los pesos
 )
 
 grid_nnet_inicial
 ```
-Caret aconseja normalizar las variables, así que añadimos `center` y `scale`. Además, para que en cada remuestreo se calcule la normalización, lo ponemos dentro de `train()`.
 
-`
+Las redes neuronales se ajustan con descenso por gradiente y no son invariantes a la escala, es decir, si una variable tiene valores mucho mayores que otras, domina el ajuste. Por eso normalizamos con `center` (restar la media) y `scale` (dividir por la desviación estándar). Lo hacemos dentro de `train()` para que la media y la desviación se calculen en cada pliegue solo con los datos de entrenamiento, sin usar información del pliegue de validación.
 
-```{r nnet-entrenamiento-inicial}
+Al entrenar la primera vez aparecieron avisos de que las variables `A7o` y `A6r` tenían varianza cero. Esto pasa porque caret convierte las variables categóricas en columnas de 0 y 1, una por cada categoría, y las categorías `o` de A7 y `r` de A6 son muy poco frecuentes. En algunos pliegues de la validación cruzada no aparece ningún ejemplo con ellas, así que su columna queda toda a 0.
+
+Una columna así no aporta información para distinguir las clases y además no se puede escalar, porque su desviación es 0. Por eso añadimos `zv` al preproceso, que quita las columnas con un único valor antes de centrar y escalar.
+
+Lo hacemos dentro de `train()` porque, en el conjunto de entrenamiento completo, esas columnas sí tienen variación. Si las quitáramos de todo el conjunto perderíamos la información de esas categorías. Solo se quitan en los pliegues donde son constantes.
+
+Al repetir el entrenamiento con `zv`, los avisos desaparecen y los resultados prácticamente no cambian, lo que confirma que esas columnas no aportaban nada.
+
+```{r nnet-entrenamiento-inicial, eval=FALSE}
+# Este chunk solo se ejecuta una vez. Después leemos el modelo guardado
 set.seed(1234)
 
 modelo_nnet_ini <- train(
@@ -47,14 +58,70 @@ modelo_nnet_ini <- train(
   method = "nnet",
   trControl = control_comun,
   tuneGrid = grid_nnet_inicial,
-  preProcess = c("center", "scale"),  # normaliza dentro de cada remuestreo
-  MaxNWts    = 10000,                 # límite de pesos de la red
-  trace      = FALSE                  # quita los mensajes de cada iteración
+  preProcess = c("zv", "center", "scale"), # quita columnas constantes en el pliegue y normaliza
+  MaxNWts = 10000, # límite de pesos de la red
+  trace = FALSE # quita los mensajes de cada iteración
 )
 
+saveRDS(modelo_nnet_ini, file.path("modelos", "nnet_ini.rds"))
+```
+
+
+```{r nnet-cargar-inicial}
+modelo_nnet_ini <- readRDS(file.path("modelos", "nnet_ini.rds"))
 modelo_nnet_ini
 ```
 
+
 ```{r nnet-grafico-inicial}
 plot(modelo_nnet_ini)
+
+# Fila con la mejor combinación
+mejor_ini <- modelo_nnet_ini$results[which.max(modelo_nnet_ini$results$Accuracy), ]
+```
+
+En el gráfico podemos ver que `decay` es el hiperparámetro que más influye. Sin penalización (`decay = 0`), cuantas más neuronas tiene la red, peor resultado da.
+Una red grande sin penalización se ajusta demasiado a los datos de entrenamiento. Con `decay = 0.5` pasa lo contrario y las redes más grandes son las que mejor funcionan, porque la penalización evita ese sobreajuste. De hecho, las cinco mejores combinaciones tienen `decay = 0.5`.
+
+La mejor combinación es `size` = `r mejor_ini$size` y `decay` = `r mejor_ini$decay`, con una Accuracy de `r round(mejor_ini$Accuracy, 3)` y un Kappa de `r round(mejor_ini$Kappa, 3)`. Aun así, las diferencias entre las mejores combinaciones son de alrededor de 1, mucho menores que su desviación estándar (`r round(mejor_ini$AccuracySD, 3)`). Realmente no podemos decir que una sea claramente mejor que las demás.
+
+El problema es que los dos valores ganadores son los más altos que probamos, así que están en el borde de la malla y no sabemos si con más neuronas o más penalización la red mejoraría.
+
+### Segunda malla
+
+Como el mejor resultado está en el borde, antes de hacerla más fina, ampliamos la malla por ese lado.
+Primero probamos redes de 10, 15 y 20 neuronas y penalizaciones de 0.5, 1, 2 y 3. Mantenemos `size = 10` y `decay = 0.5` para poder enlazar los resultados con los de la primera malla.
+
+```{r nnet-malla-2}
+grid_nnet_2 <- expand.grid(
+  size  = c(10, 15, 20), # más neuronas que en la primera malla
+  decay = c(0.5, 1, 2, 3) # más penalización que en la primera malla
+)
+```
+
+```{r nnet-entrenamiento-2, eval=FALSE}
+# Este chunk solo se ejecuta una vez; después leemos el modelo guardado
+set.seed(1234)
+
+modelo_nnet_2 <- train(
+  Class ~ .,
+  data = credit.Train.prep2,
+  method = "nnet",
+  trControl = control_comun,
+  tuneGrid = grid_nnet_2,
+  preProcess = c("zv", "center", "scale"),
+  MaxNWts    = 10000,
+  trace      = FALSE
+)
+
+saveRDS(modelo_nnet_2, file.path("modelos", "nnet_2.rds"))
+```
+
+```{r nnet-cargar-2}
+modelo_nnet_2 <- readRDS(file.path("modelos", "nnet_2.rds"))
+modelo_nnet_2
+```
+
+```{r nnet-grafico-2}
+plot(modelo_nnet_2)
 ```
