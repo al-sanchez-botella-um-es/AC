@@ -14,6 +14,9 @@ output:
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
+# Todo el código se ejecuta desde la carpeta del proyecto, 
+# para que las rutas como file.path("modelos", ...) funcionen
+knitr::opts_knit$set(root.dir = normalizePath("."))
 
 # Librerías necesarias para toda la práctica
 library(caret)   # entrenamiento de modelos y preprocesado
