@@ -1,0 +1,208 @@
+## Entrenamiento de Árbol de Decisión (rpart)
+
+### Por qué rpart
+
+```{r, Borrar}
+control_comun <- trainControl(method = "repeatedcv", number = 10, repeats = 3)
+
+```
+
+En esta sección evaluaremos el rendimiento del algoritmo basado en un árbol de decisión `rpart`, lo elegimos por 3 razones:
+
+- Primero, es un modelo muy interpretable: las reglas del árbol se pueden leer y comparar con lo que vimos en el análisis exploratorio.
+- Segundo, a diferencia de `lda` o `glm`, tiene un hiperparámetro que ajustar con `caret` (`cp`), lo que permite probar distintos valores y seleccionar el que ofrece mejores resultados.
+- Tercero, representa un paradigma distinto del de los otros dos modelos del grupo (la red neuronal y el gbm), así que la comparación final aporta más información. Además, al ser un modelo ligero, se entrena rápido.
+
+```{r rpart-parametros}
+# Hiperparámetros que caret expone para rpart
+modelLookup("rpart")
+```
+
+`cp` es el parámetro de complejidad del árbol: una división solo se acepta si consigue una mejora suficiente en el ajuste del modelo. Con valores bajos de `cp`, el árbol puede crecer más y corre el riesgo de sobreajustarse. En cambio, con valores altos, el árbol será más pequeño y sencillo.
+
+Además, rpart utiliza otro parámetro importante llamado minsplit, que establece el número mínimo de observaciones que debe tener un nodo para intentar dividirlo. Por defecto, su valor es 20. En nuestro caso no lo ajustaremos, por lo que utilizaremos el valor predeterminado.
+
+Como el árbol solo hace una división(en la raíz, con 586 ejemplos), cambiar minsplit no cambiaría el árbol.
+
+### Entrenamiento
+
+Utilizamos el conjunto de entrenamiento `credit.Train.prep2` y el objeto `control_comun`, definido en el apartado general de entrenamiento. De esta forma, todos los modelos utilizan los mismos pliegues de validación cruzada y sus resultados pueden compararse.
+
+Entrenamos utilizando la interfaz `x`/`y` de `train()` para que el árbol trabaje con las variables originales. Si utilizáramos una fórmula como `Class ~ .`, las variables categóricas se transformarían en variables ficticias y el árbol mostraría nombres como `A9t` en lugar de `A9`.
+
+```{r rpart-datos}
+predictores.rpart <- credit.Train.prep2[, names(credit.Train.prep2) != "Class"]
+clase.rpart       <- credit.Train.prep2$Class
+
+# Carpeta donde se guardan los modelos entrenados
+dir.create("modelos", showWarnings = FALSE)
+```
+
+### Primera pasada: busqueda amplia de `cp`.
+
+Primero probamos distintos valores de `cp`, desde 0 hasta 0.3. Utilizamos valores más pequeños al principio para explorar con mayor detalle los árboles menos restrictivos.
+
+Hemos establecido 0.3 como límite superior porque consideramos que valores mayores podrían resultar demasiado restrictivos para nuestro modelo.
+
+```{r rpart-hiperparametro}
+# Solo se tiene un hiperpárametro
+grid_rpart_inicial <- expand.grid(
+                        cp = c(0, 0.0005, 0.001, 0.002, 0.005, 0.01,
+                               0.02, 0.05, 0.1, 0.2, 0.3)
+)
+```
+
+Entrenamos el modelo utilizando validación cruzada repetida. Dividimos los datos en 10 partes, entrenamos con 9 y evaluamos con la restante. Repetimos este procedimiento tres veces para obtener una estimación más estable del rendimiento.
+
+```{r, rpart-pasada1}
+set.seed(1234)
+if (file.exists("rpart_1.rds")) {
+  modelo_rpart_1 <- readRDS(file.path("modelos", "rpart_1.rds")) # ya entrenado: se reutiliza
+} else {
+  modelo_rpart_1 = train(
+                          predictores.rpart, clase.rpart,
+                          tuneGrid = grid_rpart_inicial,
+                          trControl = control_comun,
+                          method = "rpart",
+                          metric = "Accuracy"
+  )
+  saveRDS(modelo_rpart_1, file.path("modelos", "rpart_1.rds"))
+}
+modelo_rpart_1
+
+```
+
+```{r, rpart-mejores-parametros}
+# Mostramos los mejores parámetros encontrados para afinar en el siguiente paso
+print(modelo_rpart_1$bestTune)
+
+```
+
+#### Curva de Accuracy frente a `cp`
+
+```{r, rpart_curva}
+res1 <- modelo_rpart_1$results
+cp.mejor1 <- modelo_rpart_1$bestTune$cp
+
+g1 <- ggplot(res1, aes(cp, Accuracy)) +
+  geom_line() +
+  geom_point() +
+  geom_vline(xintercept = cp.mejor1,
+             linetype = "dashed", colour = "red") +
+  scale_x_sqrt() +
+  labs(
+    title = "Primera pasada: búsqueda amplia de cp",
+    x = "cp (escala raíz cuadrada)",
+    y = "Accuracy"
+  )
+
+g1
+
+
+```
+
+Los resultados muestran que la Accuracy mejora desde el valor inicial hasta alcanzar su máximo. A partir de `cp = 0.05`, el rendimiento se mantiene constante hasta el límite superior de nuestra búsqueda ( `cp` = `r cp.mejor1`).
+
+Esto indica que aumentar la complejidad de la poda dentro de ese intervalo no produce mejoras en la capacidad predictiva del modelo.
+
+### Segunda pasada: búsqueda más detallada.
+
+En la primera pasada hemos observado que el rendimiento mejora en el intervalo comprendido entre `cp = 0.02` y `cp = 0.05`. Por ello, realizamos una segunda búsqueda dentro de este intervalo, utilizando más valores para comprobar si podemos encontrar un valor de cp que ofrezca un mejor rendimiento.
+
+```{r rpart-pasada2}
+grid.cp2 <- data.frame(
+  cp = seq(0.02, 0.05, length.out = 21)
+)
+
+set.seed(1234)
+
+if (file.exists("rpart_2.rds")) {
+  modelo_rpart_2 <- readRDS(file.path("modelos", "rpart_2.rds")) # ya entrenado: se reutiliza
+} else {
+  modelo_rpart_2 <- train(
+    x = predictores.rpart,
+    y = clase.rpart,
+    method = "rpart",
+    metric = "Accuracy",
+    tuneGrid = grid.cp2,
+    trControl = control_comun
+  )
+  saveRDS(modelo_rpart_2, file.path("modelos", "rpart_2.rds"))
+}
+modelo_rpart_2
+```
+
+Para consultar los resultados:
+
+```{r, rpart2_resultados}
+res2 <- modelo_rpart_2$results
+cp.mejor2 <- modelo_rpart_2$bestTune$cp
+
+g2 <- ggplot(res2, aes(cp, Accuracy)) +
+  geom_line() +
+  geom_point() +
+  geom_vline(xintercept = cp.mejor2,
+             linetype = "dashed", colour = "red") +
+  labs(
+    title = "Segunda pasada: búsqueda detallada de cp",
+    x = "cp",
+    y = "Accuracy"
+  )
+
+g2
+```
+
+Los resultados de la segunda pasada muestran que la Accuracy aumenta progresivamente hasta alcanzar un valor máximo de aproximadamente el 85,66 % con cp = 0.032. A partir de ese punto, el rendimiento se mantiene constante hasta cp = 0.05.
+
+Esto indica que aumentar el valor de cp dentro de ese intervalo no produce mejoras en la capacidad predictiva del modelo. Además, al obtenerse el mismo rendimiento con varios valores, podemos optar por un árbol más sencillo sin perder Accuracy.
+
+### Elección del modelo final
+
+Finalmente, decidimos mantener el modelo de la primera pasada, ya que la búsqueda más detallada no ha conseguido mejorar su Accuracy. Aunque la segunda pasada permite identificar con mayor precisión los valores de cp que ofrecen el mejor rendimiento, no supone una mejora predictiva. Por tanto, preferimos conservar el primer modelo, ya que todos los valores de `cp` entre `0.032` y `0.3` dan el mismo árbol(una sola división por A9) así que da igual cuál elijamos.
+
+```{r, eleccion_arbol_final}
+modelo_rpart_final <- modelo_rpart_1
+
+saveRDS(modelo_rpart_final, file.path("modelos", "rpart_final.rds"))
+
+```
+
+### Interpretación del árbol final
+
+Una de las principales ventajas de `rpart` es que podemos interpretar directamente las reglas que utiliza para realizar las predicciones.
+
+```{r, visualizacion_arbol_final}
+# Visualizar la estructura del árbol final
+print(modelo_rpart_final$finalModel)
+
+# Variables que tienen mayor importancia en las predicciones
+varImp(modelo_rpart_final)
+
+```
+
+El árbol obtenido presenta una estructura muy sencilla, ya que realiza una única división utilizando la variable `A9`.
+- Cuando `A9 = f`, el modelo predice que la solicitud será rechazada (`no`). En este grupo, acierta en el 92,88 % de los casos.
+- Cuando `A9 = t`, predice que la solicitud será aceptada (`si`). En este caso, acierta en el 79,02 % de los casos.
+Por tanto, el árbol utiliza únicamente `A9` para realizar sus predicciones, sin necesitar ninguna otra variable.
+
+Esto coincide con lo observado durante el análisis exploratorio (EDA), donde `A9` ya destacaba como una de las variables con mayor capacidad para separar ambas clases. De hecho, su capacidad predictiva individual era aproximadamente del 85,7 %, un resultado muy similar al obtenido por nuestro árbol.
+
+Por último, el análisis de importancia de variables mediante `varImp()` también sitúa a `A9` como la variable más relevante, con una importancia del 100 %.
+
+En conclusión, rpart consigue un buen rendimiento con un árbol muy sencillo, formado por una única división. Esto demuestra que, para este conjunto de datos, `A9` contiene gran parte de la información necesaria para distinguir entre solicitudes aceptadas y rechazadas.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

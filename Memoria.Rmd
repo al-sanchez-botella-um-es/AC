@@ -25,6 +25,10 @@ library(ggfortify)  # autoplot() para el biplot del PCA
 library(gridExtra)  # grid.arrange() para los gráficos de PVE
 library(corrplot) # corrplot() para el gráfico de correlaciones del PCA
 
+library(rpart)
+library(rpart.plot)
+library(ggplot2)
+
 # Carga de datos de crx.data
 credit <- read.csv(file.path(".", "crx.data"), 
                    header = FALSE,
@@ -83,8 +87,12 @@ nrow(credit.Datos.Test)
 ```{r child = file.path("secciones", "02_entrenamiento.Rmd")}
 ```
 
+```{r child = file.path("secciones", "02b_rpart.Rmd")}
+```
+
 ```{r child = file.path("secciones", "02a_red_neuronal.Rmd")}
 ```
+
 
 # Comparación de modelos y modelo final
 
