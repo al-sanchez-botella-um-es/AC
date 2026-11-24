@@ -20,6 +20,7 @@ library(caret)   # entrenamiento de modelos y preprocesado
 library(RANN)    # necesaria para knnImpute (preprocesado)
 library(ggfortify)  # autoplot() para el biplot del PCA
 library(gridExtra)  # grid.arrange() para los gráficos de PVE
+library(corrplot) # corrplot() para el gráfico de correlaciones del PCA
 
 library(rpart)
 library(rpart.plot)
