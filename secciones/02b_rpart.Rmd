@@ -3,7 +3,7 @@
 ### Por qué rpart
 
 ```{r, Borrar}
-control_comun <- trainControl(method = "repetedcv", number = 10, repeats = 3)
+control_comun <- trainControl(method = "repeatedcv", number = 10, repeats = 3)
 
 ```
 
