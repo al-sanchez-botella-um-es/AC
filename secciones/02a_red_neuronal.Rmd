@@ -1,6 +1,60 @@
----
-title: "02a_red_neuronal"
-output: html_document
----
-
 ## Red neuronal
+
+El enunciado pide que uno de los modelos complejos sea una red neurona. Para este modelo usamos el método `nnet` de caret, que en la sesión de caret aparece como un modelo complejo.
+
+La red la entrenamos con el preprocesado 2 (`credit.Train.prep2`), que es el que ganó en GBM. 
+
+### Hiperparámetros
+
+Con `getModelInfo("nnet")$nnet$parameters` podemos ver que caret ajusta 2 hiperparámetros:
+
+1. `size` es el número de neuronas de la capa oculta de la red. Cuantas más neuronas, más compleja es la red. 
+2. `decay` es una penalización que evita que la red se ajuste demasiado a los datos de entrenamiento. Si `decay=0`, no hay penalización.
+
+### Malla inicial
+
+Para la primera malla partimos de la que usa caret por defecto. Con `getModelInfo("nnet")$nnet$grid` vemos cómo la genera, y con `len = 3`, que es el valor por defecto, obtenemos las combinaciones que probaría:
+
+```{r nnet-malla-defecto}
+getModelInfo("nnet")$nnet$grid(x = NULL, y = NULL, len = 3)
+```
+Como podemos ver, `size` toma 3 valores que son el 1, 3 y 5; y `decay` toma el 0, 0.1 y 0.0001.
+Vamos a usar estos valores para empezar, y según los resultados haremos una segunda malla más fina.
+También usamos la misma validación y semilla que en GBM para poer comparar los modelos después.
+
+```{r nnet-malla-inicial}
+# Misma validación que en GBM: validación cruzada de 10 pliegues repetida 3 veces
+control_comun <- trainControl(method = "repeatedcv", number = 10, repeats = 3)
+
+# Malla inicial con los valores que caret prueba por defecto en nnet
+grid_nnet_inicial <- expand.grid(
+  size  = c(1, 3, 5),         # neuronas de la capa oculta
+  decay = c(0, 0.0001, 0.1)   # penalización de los pesos
+)
+
+grid_nnet_inicial
+```
+Caret aconseja normalizar las variables, así que añadimos `center` y `scale`. Además, para que en cada remuestreo se calcule la normalización, lo ponemos dentro de `train()`.
+
+`
+
+```{r nnet-entrenamiento-inicial}
+set.seed(1234)
+
+modelo_nnet_ini <- train(
+  Class ~ .,
+  data = credit.Train.prep2,
+  method = "nnet",
+  trControl = control_comun,
+  tuneGrid = grid_nnet_inicial,
+  preProcess = c("center", "scale"),  # normaliza dentro de cada remuestreo
+  MaxNWts    = 10000,                 # límite de pesos de la red
+  trace      = FALSE                  # quita los mensajes de cada iteración
+)
+
+modelo_nnet_ini
+```
+
+```{r nnet-grafico-inicial}
+plot(modelo_nnet_ini)
+```
