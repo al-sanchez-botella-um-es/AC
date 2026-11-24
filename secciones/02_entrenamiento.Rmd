@@ -1,0 +1,9 @@
+Para que todos los modelos se evalúen en igualdad de condiciones y los resultados sean comparables entre sí, definimos una configuración de remuestreo común (control_comun) mediante validación cruzada repetida sobre el conjunto de entrenamiento.
+```{r control-comun}
+# Vamos a entrenar nuestro modelo con:
+#method = "repeatedcv": Usaremos la técnica de Validación Cruzada Repetida
+#number = 10: dividimos en 10 trozos iguales los datos de training. Utilizando 9 para entrenar y 1 para examinar,probando todas las combinaciones.
+#repeats = 3: El proceso completo lo va a repetir 3 veces para que la estimación sea lo más realista posible sin que se sobreentrene.
+control_comun <- trainControl(method = "repeatedcv", number = 10, repeats = 3)
+
+```
