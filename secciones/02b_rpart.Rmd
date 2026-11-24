@@ -2,6 +2,11 @@
 
 ### Por qué rpart
 
+```{r, Borrar}
+control_comun <- trainControl(method = "repetedcv", number = 10, repeats = 3)
+
+```
+
 En esta sección evaluaremos el rendimiento del algoritmo basado en un árbol de decisión `rpart`, lo elegimos por 3 razones:
 
 - Primero, es un modelo muy interpretable: las reglas del árbol se pueden leer y comparar con lo que vimos en el análisis exploratorio.
@@ -16,6 +21,8 @@ modelLookup("rpart")
 `cp` es el parámetro de complejidad del árbol: una división solo se acepta si consigue una mejora suficiente en el ajuste del modelo. Con valores bajos de `cp`, el árbol puede crecer más y corre el riesgo de sobreajustarse. En cambio, con valores altos, el árbol será más pequeño y sencillo.
 
 Además, rpart utiliza otro parámetro importante llamado minsplit, que establece el número mínimo de observaciones que debe tener un nodo para intentar dividirlo. Por defecto, su valor es 20. En nuestro caso no lo ajustaremos, por lo que utilizaremos el valor predeterminado.
+
+Como el árbol solo hace una división(en la raíz, con 586 ejemplos), cambiar minsplit no cambiaría el árbol.
 
 ### Entrenamiento
 
@@ -94,7 +101,7 @@ g1
 
 ```
 
-Los resultados muestran que la Accuracy mejora desde el valor inicial hasta alcanzar su máximo. A partir de `cp = 0.05`, el rendimiento se mantiene constante hasta el límite superior de nuestra búsqueda (`r cp = cp.mejor1`).
+Los resultados muestran que la Accuracy mejora desde el valor inicial hasta alcanzar su máximo. A partir de `cp = 0.05`, el rendimiento se mantiene constante hasta el límite superior de nuestra búsqueda ( `cp` = `r cp.mejor1`).
 
 Esto indica que aumentar la complejidad de la poda dentro de ese intervalo no produce mejoras en la capacidad predictiva del modelo.
 
@@ -109,7 +116,7 @@ grid.cp2 <- data.frame(
 
 set.seed(1234)
 
-if (file.exists("rpart_1.rds")) {
+if (file.exists("rpart_2.rds")) {
   modelo_rpart_2 <- readRDS(file.path("modelos", "rpart_2.rds")) # ya entrenado: se reutiliza
 } else {
   modelo_rpart_2 <- train(
@@ -151,9 +158,9 @@ Esto indica que aumentar el valor de cp dentro de ese intervalo no produce mejor
 
 ### Elección del modelo final
 
-Finalmente, decidimos mantener el modelo de la primera pasada, ya que la búsqueda más detallada no ha conseguido mejorar su Accuracy. Aunque la segunda pasada permite identificar con mayor precisión los valores de cp que ofrecen el mejor rendimiento, no supone una mejora predictiva. Por tanto, preferimos conservar el primer modelo, evitando una búsqueda más compleja que no aporta beneficios significativos.
+Finalmente, decidimos mantener el modelo de la primera pasada, ya que la búsqueda más detallada no ha conseguido mejorar su Accuracy. Aunque la segunda pasada permite identificar con mayor precisión los valores de cp que ofrecen el mejor rendimiento, no supone una mejora predictiva. Por tanto, preferimos conservar el primer modelo, ya que todos los valores de `cp` entre `0.032` y `0.3` dan el mismo árbol(una sola división por A9) así que da igual cuál elijamos.
 
-```{r, elección_arbol_final}
+```{r, eleccion_arbol_final}
 modelo_rpart_final <- modelo_rpart_1
 
 saveRDS(modelo_rpart_final, file.path("modelos", "rpart_final.rds"))

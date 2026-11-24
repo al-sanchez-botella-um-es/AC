@@ -22,6 +22,8 @@ library(ggfortify)  # autoplot() para el biplot del PCA
 library(gridExtra)  # grid.arrange() para los gráficos de PVE
 
 library(rpart)
+library(rpart.plot)
+library(ggplot2)
 
 # Carga de datos de crx.data
 credit <- read.csv(file.path(".", "crx.data"), 
