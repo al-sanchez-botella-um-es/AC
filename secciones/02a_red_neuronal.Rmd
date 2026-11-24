@@ -207,6 +207,6 @@ La red final de la primera malla tiene `convergence` = 1, es decir, se paró por
 
 Con `maxit` = 300 y 500 los resultados son exactamente iguales y la red ya converge. Esto quiere decir que termina de aprender antes de las 300 iteraciones y que, a partir de ahí, darle más no cambia nada. Comparando 100 y 300, la Accuracy media es `r round(acc_maxit_100, 3)` con 100 iteraciones y `r round(acc_maxit_300, 3)` con 300. 
 
-Para saber si esa diferencia es real usamos el t-test de `diff()`, que compara los dos modelos en cada uno de los 30 pliegues. Da un p-valor de `r round(p_maxit, 3)`, mucho mayor que 0.05, así que la diferencia no es significativa. Creemos que puede deberse al azar.
+Para saber si esa diferencia es real usamos el t-test de `diff()`, que compara los dos modelos en cada uno de los 30 pliegues. Da un p-valor de `r round(p_maxit, 3)`, mucho mayor que 0.05, así que la diferencia no es significativa, es decir, puede deberse al azar.
 
 En conclusión, aunque con 100 iteraciones la red no termina de converger, ya ha aprendido lo suficiente, y dejarla entrenar más no mejora el resultado. Nos quedamos con el valor por defecto, `maxit = 100`, porque rinde igual y entrena más rápido. El modelo final de la red es el de la primera malla: `size = 10`, `decay = 0.5` y `maxit = 100`.
