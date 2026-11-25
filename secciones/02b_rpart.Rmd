@@ -54,8 +54,8 @@ Entrenamos el modelo utilizando validación cruzada repetida. Dividimos los dato
 
 ```{r, rpart-pasada1}
 set.seed(1234)
-if (file.exists(file.path("../modelos", "rpart_1.rds"))) {
-  modelo_rpart_1 <- readRDS(file.path("../modelos", "rpart_1.rds")) # ya entrenado: se reutiliza
+if (file.exists(file.path("modelos", "rpart_1.rds"))) {
+  modelo_rpart_1 <- readRDS(file.path("modelos", "rpart_1.rds")) # ya entrenado: se reutiliza
 } else {
   modelo_rpart_1 = train(
                           predictores.rpart, clase.rpart,
@@ -64,7 +64,7 @@ if (file.exists(file.path("../modelos", "rpart_1.rds"))) {
                           method = "rpart",
                           metric = "Accuracy"
   )
-  saveRDS(modelo_rpart_1, file.path("../modelos", "rpart_1.rds"))
+  saveRDS(modelo_rpart_1, file.path("modelos", "rpart_1.rds"))
 }
 modelo_rpart_1
 
@@ -114,8 +114,8 @@ grid.cp2 <- data.frame(
 
 set.seed(1234)
 
-if (file.exists(file.path("../modelos", "rpart_2.rds"))) {
-  modelo_rpart_2 <- readRDS(file.path("../modelos", "rpart_2.rds")) # ya entrenado: se reutiliza
+if (file.exists(file.path("modelos", "rpart_2.rds"))) {
+  modelo_rpart_2 <- readRDS(file.path("modelos", "rpart_2.rds")) # ya entrenado: se reutiliza
 } else {
   modelo_rpart_2 <- train(
     x = predictores.rpart,
@@ -125,7 +125,7 @@ if (file.exists(file.path("../modelos", "rpart_2.rds"))) {
     tuneGrid = grid.cp2,
     trControl = control_comun
   )
-  saveRDS(modelo_rpart_2, file.path("../modelos", "rpart_2.rds"))
+  saveRDS(modelo_rpart_2, file.path("modelos", "rpart_2.rds"))
 }
 modelo_rpart_2
 ```
@@ -161,7 +161,7 @@ Finalmente, decidimos mantener el modelo de la primera pasada, ya que la búsque
 ```{r, eleccion_arbol_final}
 modelo_rpart_final <- modelo_rpart_1
 
-saveRDS(modelo_rpart_final, file.path("../modelos", "rpart_final.rds"))
+saveRDS(modelo_rpart_final, file.path("modelos", "rpart_final.rds"))
 
 ```
 
