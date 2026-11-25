@@ -25,12 +25,9 @@ Esta malla es pequeña, y caretML avisa de que `nnet` es bastante sensible a los
 
 En `size` llegamos hasta 10 neuronas para ver si una red más grande funciona mejor. En `decay` cada valor es 10 veces el anterior (0.001, 0.01, 0.1), porque pasar, por ejemplo, de 0.001 a 0.002 apenas cambia nada y lo que nos interesa es probar penalizaciones muy distintas. Además, añadimos 0.5 como penalización fuerte. Según los resultados haremos una segunda malla.
 
-También usamos la misma validación y semilla que en GBM para poder comparar los modelos después.
+Usamos el `control_comun` definido en el apartado de validación común y la misma semilla que en el resto de modelos, para que después se puedan comparar.
 
 ```{r nnet-malla-inicial}
-# Misma validación que en GBM. Validación cruzada de 10 pliegues repetida 3 veces
-control_comun <- trainControl(method = "repeatedcv", number = 10, repeats = 3)
-
 # Malla inicial ampliada respecto a la de caret por defecto
 grid_nnet_inicial <- expand.grid(
   size  = c(1, 3, 5, 7, 10),            # neuronas de la capa oculta
