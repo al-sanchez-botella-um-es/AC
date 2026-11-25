@@ -2,11 +2,12 @@
 
 El PCA solo admite variables numéricas y no admite valores nulos, por lo que lo realizamos con los 6 predictores numéricos (A2, A3, A8, A11, A14 y A15) del conjunto de entrenamiento una vez aplicado el preprocesamiento (credit.Train.prep1), descrito en la anterior sección. Durante este proceso, los valores nulos numéricos se imputan mediante la mediana. Además, las 5 edades inferiores a 16 años se consideran valores anómalos, se transforman en nulos y se imputan de la misma manera. 
 
-Por último, aplicamos la transformación Yeo-Johnson a todas las variables numéricas para reducir el efecto que tienen los valores extremos A14 y A15, que antes aplastaban al biplot.
+Por último, aplicamos la transformación Yeo-Johnson a todas las variables numéricas para reducir el efecto que tienen los valores extremos A14 y A15, que sin transformar aplastarían el biplot.
 
 ```{r pca-preparar}
 # 6 predictores numéricos del entrenamiento preprocesado (sin nulos)
-Numeros <- credit.Train.prep1[vars.numericas]
+vars.num <- c("A2", "A3", "A8", "A11", "A14", "A15")
+Numeros <- credit.Train.prep1[vars.num]
 stopifnot(!anyNA(Numeros))
 
 # Números con coma decimal y los decimales que pidamos (33,0 en vez de 33)
@@ -38,7 +39,6 @@ Ninguna correlación es alta (la mayor es `r f(max(R[upper.tri(R)]), 2)`), así 
 
 ```{r pca-calculo}
 # Datos y clase que usa todo el PCA (cambiar solo estas dos líneas)
-vars.num <- c("A2", "A3", "A8", "A11", "A14", "A15")
 pca.datos <- credit.Train.prep1[, vars.num]
 pca.clase <- relevel(credit.Train.prep1$Class, ref = "si")
 
@@ -124,4 +124,4 @@ El signo de un componente es arbitrario: hemos girado cada uno para que la suma 
 - **PC1 (`r f(100 * PVE[1])` %):** A11 (`r carga("A11", "PC1")`), A8 (`r carga("A8", "PC1")`), A3 (`r carga("A3", "PC1")`), A15 (`r carga("A15", "PC1")`) y A2 (`r carga("A2", "PC1")`) pesan con el mismo signo, y A14 pesa en sentido contrario (`r carga("A14", "PC1")`). Es un eje "general" que sube cuando suben a la vez esas variables, y es el que más se relaciona con la clase: a la derecha hay más solicitudes aprobadas.
 - **PC2 (`r f(100 * PVE[2])` %):** contrapone A15 (`r carga("A15", "PC2")`) y A11 (`r carga("A11", "PC2")`) a A2 (`r carga("A2", "PC2")`), A3 (`r carga("A3", "PC2")`) y A8 (`r carga("A8", "PC2")`). Recoge lo que distingue a los solicitantes según esos dos grupos de variables una vez descontado PC1.
 
-**Conclusión.** Para alcanzar el 80 % de la varianza explicada se necesitan `r which(cumsum(PVE) >= 0.8)[1]` componentes. Por tanto, el PCA no consigue reducir significativamente la dimensión de estos datos, ya que necesita conservar la mayoría de las variables numéricas. Además, al trabajar únicamente con variables numéricas y no tener en cuenta las clases, puede no resultar tan útil para distinguirlas como A9, que es la variable que más separa ambas clases en nuestro análisis exploratorio. De cara al modelado, parece más razonable conservar las 6 variables numéricas originales.
+**Conclusión.** Para alcanzar el 80 % de la varianza explicada se necesitan `r which(cumsum(PVE) >= 0.8)[1]` componentes. Por tanto, el PCA no consigue reducir significativamente la dimensión de estos datos, ya que necesita conservar la mayoría de las variables numéricas. Además, al trabajar únicamente con variables numéricas y no tener en cuenta las clases, puede no resultar tan útil para distinguirlas como A9, que es la variable que más separa ambas clases en nuestro análisis exploratorio. De cara al modelado, no se debería usar el PCA para el preprocesado.
