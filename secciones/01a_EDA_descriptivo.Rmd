@@ -30,7 +30,7 @@ table(credit.Datos.Train$Class)
 prop.table(table(credit.Datos.Train$Class))
 ```
 
-El conjunto de datos original contiene 690 solicitudes de tarjeta de crédito. Siguiendo el fichero de índices `credit.trainIdx.rds`, 586 se usan para entrenamiento y el resto, que son 104, quedan reservadas como conjunto de test. Este no se usará hasta la evaluación del modelo final. Por eso, todo el análisis exploratorio se hace sobre el conjunto de entrenamiento.
+Como explicamos en la introducción, el conjunto de test no se usa hasta la evaluación del modelo final, así que todo el análisis exploratorio se hace sobre las `r nrow(credit.Datos.Train)` solicitudes de entrenamiento.
 
 Cada ejemplo tiene 15 predictores, de los cuales hay 6 numéricos (A2, A3, A8, A11, A14 y A15) y 9 categóricos (A1, A4, A5, A6, A7, A9, A10, A12 y A13). Esto coincide con lo que se indica en `crx.names` y en el enunciado de la práctica.
 
@@ -99,11 +99,11 @@ ggplot(num.largo, aes(sample = values)) +
 
 Los gráficos Q-Q confirman que ninguna de las variables sigue una distribución normal, ya que en todas, los puntos se separan de la recta, sobre todo en el extremo derecho. 
 
-Podemos ver que las que más se acercan a la recta en la zona central son A14 y A2, pero también se curvan hacia arriba en los valores altos. En A14, además, los ceros forman una línea horizonal en el extremo izquierdo. A3 tiene forma de S, con los valores bajos acumulados cerca de cero y una cola hacia la derecha. En A8 la asimetría es todavía más notable, los puntos se mantienen planos en la parte izquierda y suben de forma muy pronunciada en la derecha.
+Podemos ver que las que más se acercan a la recta en la zona central son A14 y A2, pero también se curvan hacia arriba en los valores altos. En A14, además, los ceros forman una línea horizontal en el extremo izquierdo. A3 tiene forma de S, con los valores bajos acumulados cerca de cero y una cola hacia la derecha. En A8 la asimetría es todavía más notable, los puntos se mantienen planos en la parte izquierda y suben de forma muy pronunciada en la derecha.
 
 También vemos que algunas variables tienen muchos ceros. En A11 el mínimo, el primer cuartil y la mediana valen 0, es decir, más de la mitad de solicitudes (338 de 586) tienen un 0 en esta variable. A15 y A14 también tienen muchos ceros. En el gráfico Q-Q esto se ve como una línea horizontal de puntos a la izquierda. A11 tiene puntos formando escalones, lo que indica que solo toma valores enteros, por lo que podría tratarse de un recuento.
 
-También podemos observar valores muy alejados del resto, como en A14 que hay un caso con 2000 y en A15 hay casos de alrededor de 50000 y uno de 100000, que aparecen aislados n la parte superior de sus gráficas. Además, las variables tienen escalas muy diferentes (A3 y A8 no superan 30, mientras que A14 llega a 2000 y A15 a 100000), esto supone que para modelos sensibles a la escala de datos, tendremos que normalizar estos predictores en el preproceso. Del mismo modo, la fuerte asimetria de A14 y A15 hace que sea interesante valorar alguna transformación, como el logaritmo, para reducir el efecto de sus valores extremos.
+También podemos observar valores muy alejados del resto, como en A14 que hay un caso con 2000 y en A15 hay casos de alrededor de 50000 y uno de 100000, que aparecen aislados en la parte superior de sus gráficas. Además, las variables tienen escalas muy diferentes (A3 y A8 no superan 30, mientras que A14 llega a 2000 y A15 a 100000), esto supone que para modelos sensibles a la escala de datos, tendremos que normalizar estos predictores en el preproceso. Del mismo modo, la fuerte asimetría de A14 y A15 hace que sea interesante valorar alguna transformación, como el logaritmo, para reducir el efecto de sus valores extremos.
 
 Por último, podemos ver que el mínimo de A2 es 13,75. Si A2 fuera la edad del solicitante, como sugiere su rango de valores, habría solicitudes de personas menores de 16 años. Sin embargo, el enunciado indica que en el país donde se recogieron los datos se puede tener tarjeta de crédito desde los 16 años, por lo que estos casos los analizaremos con más detalle en el análisis monovariable.
 
@@ -191,13 +191,18 @@ Estos 12 valores coinciden con dividir un año en 12 meses. Por ejemplo, 0,25 es
 
 Cabe destacar que, según el enunciado, en el país donde se recogieron los datos se puede tener tarjeta de crédito desde los 16 años, por lo que estos valores por debajo de 16 no deberían existir. Podría tratarse de errores al registrar los datos, ya que casi todos están muy cerca de los 16 años. Como son pocos casos, su tratamiento se decidirá en el apartado de preproceso.
 
+En los gráficos de A2 no se incluyen las `r sum(is.na(credit.Datos.Train$A2))` solicitudes en las que A2 es desconocido, porque no tienen ningún valor que dibujar.
+
 
 ```{r eda-a-A2-histograma, fig.width=7, fig.height=4}
+# Solicitudes con A2 conocido (los NA no se pueden dibujar)
+a2.datos <- credit.Datos.Train[!is.na(credit.Datos.Train$A2), ]
+
 # Histograma de A2 con la media, la mediana y el límite de 16 años marcados
-ggplot(credit.Datos.Train, aes(x = A2)) +
+ggplot(a2.datos, aes(x = A2)) +
   geom_histogram(bins = 30, fill = "steelblue", alpha = 0.6, colour = "white") +
-  geom_vline(xintercept = mean(credit.Datos.Train$A2, na.rm = TRUE), linetype = "dashed") +
-  geom_vline(xintercept = median(credit.Datos.Train$A2, na.rm = TRUE), linetype = "dotted") +
+  geom_vline(xintercept = mean(a2.datos$A2), linetype = "dashed") +
+  geom_vline(xintercept = median(a2.datos$A2), linetype = "dotted") +
   geom_vline(xintercept = 16, colour = "red") +
   geom_rug(alpha = 0.3) +
   labs(title = "Distribución de A2 (entrenamiento)",
@@ -209,7 +214,7 @@ El histograma muestra que la mayoría de solicitantes tienen entre 20 y 40 años
 
 ```{r eda-a-A2-boxplot, fig.width=6, fig.height=4}
 # Diagrama de caja de A2 para cada clase: muestra la mediana, los cuartiles y los valores atípicos
-ggplot(credit.Datos.Train, aes(x = Class, y = A2, fill = Class)) +
+ggplot(a2.datos, aes(x = Class, y = A2, fill = Class)) +
   geom_boxplot(alpha = 0.6) +
   labs(title = "A2 según la clase (entrenamiento)", x = "Clase", y = "A2")
 ```
