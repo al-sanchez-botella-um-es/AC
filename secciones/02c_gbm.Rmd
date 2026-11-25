@@ -77,9 +77,9 @@ plot(modelo_gbm_p1_ini, main = "GBM inicial - Preprocesado 1")
 plot(modelo_gbm_p2_ini, main = "GBM inicial - Preprocesado 2")
 ```
 
-En los gráficos del entrenamiento inicial se observa que con shrinkage = 0.1 el Accuracy se mantiene estable alrededor de 0.85 tanto para profundidad 1 como para profundidad 2, mientras que con shrinkage = 0.001 empieza con valores más bajos y necesita más iteraciones para estabilizarse.
+En los gráficos del entrenamiento inicial se observa que con shrinkage = `r modelo_gbm_p1_ini$bestTune$shrinkage` el Accuracy se mantiene estable alrededor de 0.85 tanto para profundidad 1 como para profundidad 2, mientras que con `r modelo_gbm_p2_ini$bestTune$shrinkage`` empieza con valores más bajos y necesita más iteraciones para estabilizarse.
 
-El modelo alcanza su máximo rendimiento con árboles de profundidad 1 indicando que el algoritmo funciona mejor cuando las reglas de decisión son simples. El modelo alcanza su máximo rendimiento con árboles de profundidad 1 (interaction.depth = 1) y shrinkage = 0.1, situando el óptimo en torno a 200 árboles dentro de la malla inicial que llega hasta 500.
+El modelo alcanza su máximo rendimiento con árboles de profundidad `r modelo_gbm_p1_ini$bestTune$interaction.depth` indicando que el algoritmo funciona mejor cuando las reglas de decisión son simples. Con shrinkage = `r modelo_gbm_p1_ini$bestTune$shrinkage`, situando el óptimo en torno a `r modelo_gbm_p1_ini$bestTune$n.trees` árboles dentro de la malla inicial que llega hasta `r max(grid_gbm_inicial$n.trees)`.
 
 
 ### Entrenamiento Específico sobre P1 y P2
@@ -135,12 +135,14 @@ saveRDS(modelo_gbm_p2_esp, file.path("modelos", "modelo_gbm_p2_esp.rds"))
 }
 ```
 
+Hemos declarado en el chunk de arriba `eval=FALSE` ya que sino salían avisos en A6 y A7 debido a su baja frecuencia.Además, ya lo habíamos tenido en cuenta al preprocesar.
+
 ```{r gbm-mejores-parametros-especifico}
 modelo_gbm_p1_esp$bestTune
 modelo_gbm_p2_esp$bestTune
 ```
-Tras realizar una búsqueda específica, ambos preprocesados coinciden en la profundidad de árbol (interaction.depth = 1), la tasa de aprendizaje (shrinkage = 0.1) y el tamaño mínimo de nodo terminal (n.minobsinnode = 5), diferenciándose únicamente en el número de iteraciones.
-Donde el modelo P1 alcanza su óptimo en n.trees = 220, mientras que el modelo P2 lo hace en n.trees = 190, alcanzando el mismo rendimiento con un poco menos de árboles.
+Tras realizar una búsqueda específica, ambos preprocesados coinciden en la profundidad de árbol (interaction.depth = `r modelo_gbm_p1_esp$bestTune$interaction.depth`), la tasa de aprendizaje (shrinkage = 0.1) y el tamaño mínimo de nodo terminal (n.minobsinnode = `r modelo_gbm_p1_esp$bestTune$n.minobsinnode`), diferenciándose únicamente en el número de iteraciones.
+Donde ambos modelos P1 y P2 alcanzan su óptimo en n.trees = `r modelo_gbm_p1_esp$bestTune$n.trees`, alcanzando el mismo rendimiento con un poco menos de árboles.
 
 ### Comparamos modelos P1 y P2 
 ```{r gbm-comparacion}
@@ -173,7 +175,7 @@ dif_kappa <- as.numeric(res_diff$table$Kappa["GBM_P1", "GBM_P2"])
 
 ```
 
-El análisis de los resultados mediante la función resamples() y el test estadístico diff() muestra p-valores muy superiores al nivel de significancia de 0.05 (`r round(p_accuracy, 4)` para Accuracy y `r round(p_kappa, 4)` para Kappa).
+El análisis de los resultados mediante la función `resamples()` y el test estadístico `diff()` muestra p-valores muy superiores al nivel de significancia de 0.05 (`r round(p_accuracy, 4)` para Accuracy y `r round(p_kappa, 4)` para Kappa).
 
 Esto confirma que no existe una diferencia estadísticamente significativa entre usar el Preprocesado 1 (con todas las variables) y el Preprocesado 2 (sin la variable A4). Las estimaciones de la diferencia (`r round(dif_accuracy, 4)` en Accuracy y `r round(dif_kappa, 4)` en Kappa) reflejan un rendimiento prácticamente equivalente entre ambos preprocesados.
 
