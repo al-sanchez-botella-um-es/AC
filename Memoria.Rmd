@@ -1,5 +1,6 @@
 ---
 title: "Práctica entregable de Análisis de datos y machine learning con R (caret)"
+subtitle: "Grupo R que R. Aprendizaje Computacional, curso 2026-27"
 author: "Arancha Baena León, Ana Luo Sánchez Botella y Domingo Pujante López de Ochoa"
 date: "2026-11-03"
 output: 
@@ -60,9 +61,25 @@ credit.Datos.Train <- credit[credit.trainIdx, ]
 credit.Datos.Test  <- credit[-credit.trainIdx, ]
 ```
 
-# Introducción 
+# Introducción
+
+En esta práctica creamos un modelo de clasificación que decide si se le concede o no una tarjeta de crédito a la persona que la solicita. Usamos la base de datos *Credit Approval* del repositorio UCI. No sabemos qué significa cada variable, porque sus nombres están ocultos, solo sabemos que la última es la clase. Lo único que conocemos es que los datos son de un país donde se puede tener tarjeta de crédito desde los 16 años, un dato que usamos en el preproceso para detectar edades imposibles.
+
+La base de datos tiene `r nrow(credit)` solicitudes y `r ncol(credit) - 1` predictores: `r length(vars.categoricas)` categóricos y `r ncol(credit) - 1 - length(vars.categoricas)` numéricos. La clase indica si la tarjeta se concede (`+`) o no (`-`). Como caret puede dar problemas con estos símbolos, la cambiamos por `si` y `no`.
+
+Para que todos los grupos trabajen con los mismos datos, separamos entrenamiento y test con los índices del fichero `credit.trainIdx.rds` que se nos ha proporcionado. El conjunto de test no lo usamos hasta el final, pues solo sirve para comprobar qué tal funciona el modelo elegido con datos que no ha visto nunca. El enunciado indica que se puede llegar sin mucha dificultad a un 85 % de Accuracy en test.
+
+La memoria sigue las fases del enunciado de la práctica:
+
+- **Análisis exploratorio y preproceso de datos**: estudiamos las variables, tratamos los valores que faltan o son raros, quitamos y transformamos variables, y comprobamos si el PCA ayuda a ver si las clases se separan.
+- **Entrenamiento de modelos**: buscamos los mejores hiperparámetros de tres tipos de modelo que aprenden de formas diferentes: `gbm`, que combina muchos árboles pequeños que se van corrigiendo unos a otros y que probamos con dos preprocesados; un árbol de decisión (`rpart`); y una red neuronal (`nnet`).
+- **Comparación de modelos y modelo final**: comparamos los cuatro modelos, elegimos uno y comprobamos qué tal funciona con datos que no ha visto nunca.
+- **Conclusiones**: resumimos los resultados y las limitaciones del trabajo.
 
 ## Datos y partición Train/Test
+
+Comprobamos que la partición es la correcta. El enunciado exige 586 ejemplos de entrenamiento y 104 de test, y la práctica no es válida si se usan otros conjuntos.
+
 ```{r comprobacion-particion}
 nrow(credit.Datos.Train)
 nrow(credit.Datos.Test)
