@@ -33,8 +33,9 @@ grid_gbm_inicial <- expand.grid(
 # Durante la validación cruzada aparecieron avisos en A6 y A7 porque tienen frecuencia baja, ya lo habíamos detectado antes.
 #Sin embargo, gbm los gestiona automáticamente sin afectar al entrenamiento ni al rendimiento.
 set.seed(1234)
-if(file.exists("../modelos/modelo_gbm_p1_ini.rds")){
-  modelo_gbm_p1_ini <- readRDS(file.path("../modelos", "modelo_gbm_p1_ini.rds")) # se reutiliza
+# Comprobamos que exista y si existe reusa el .rds, sino se entrena y se guarda
+if(file.exists(file.path("modelos", "modelo_gbm_p1_ini.rds"))){
+  modelo_gbm_p1_ini <- readRDS(file.path("modelos", "modelo_gbm_p1_ini.rds")) # se reutiliza
 }else{#Se entrena y se guarda
 modelo_gbm_p1_ini <- train(
                             Class ~ ., 
@@ -45,11 +46,11 @@ modelo_gbm_p1_ini <- train(
                             verbose = FALSE
 )
 #Guardamos los resultados
-saveRDS(modelo_gbm_p1_ini, file.path("../modelos", "modelo_gbm_p1_ini.rds"))
+saveRDS(modelo_gbm_p1_ini, file.path("modelos", "modelo_gbm_p1_ini.rds"))
 }
 set.seed(1234)
-if(file.exists("../modelos/modelo_gbm_p2_ini.rds")){
-  modelo_gbm_p2_ini <- readRDS(file.path("../modelos", "modelo_gbm_p2_ini.rds")) # se reutiliza
+if(file.exists(file.path("modelos", "modelo_gbm_p2_ini.rds"))){
+  modelo_gbm_p2_ini <- readRDS(file.path("modelos", "modelo_gbm_p2_ini.rds")) # se reutiliza
 }else{
 modelo_gbm_p2_ini <- train(
                             Class ~ ., 
@@ -60,7 +61,7 @@ modelo_gbm_p2_ini <- train(
                             verbose = FALSE
 )
 #Guardamos los resultados
-saveRDS(modelo_gbm_p2_ini, file.path("../modelos", "modelo_gbm_p2_ini.rds"))
+saveRDS(modelo_gbm_p2_ini, file.path("modelos", "modelo_gbm_p2_ini.rds"))
 }
 ```
 
@@ -103,8 +104,8 @@ Hacemos lo mismo que antes pero ahora con los datos que suponemos que darán los
 # Durante la validación cruzada pueden aparecer avisos en A6 y A7 por baja frecuencia
 # gbm los gestiona para que no afecten al entrenamiento ni al rendimiento
 set.seed(1234)
-if(file.exists("../modelos/modelo_gbm_p1_esp.rds")){
-  modelo_gbm_p1_esp <- readRDS(file.path("../modelos", "modelo_gbm_p1_esp.rds")) # se reutiliza
+if(file.exists(file.path("modelos", "modelo_gbm_p1_esp.rds"))){
+  modelo_gbm_p1_esp <- readRDS(file.path("modelos", "modelo_gbm_p1_esp.rds")) # se reutiliza
 }else{#Se entrena y se guarda
 modelo_gbm_p1_esp <- train(
                             Class ~ ., 
@@ -114,12 +115,12 @@ modelo_gbm_p1_esp <- train(
                             tuneGrid = grid_gbm_especifico,
                             verbose = FALSE
 )
-saveRDS(modelo_gbm_p1_esp, file.path("../modelos", "modelo_gbm_p1_esp.rds"))
+saveRDS(modelo_gbm_p1_esp, file.path("modelos", "modelo_gbm_p1_esp.rds"))
 }
 
 set.seed(1234)
-if(file.exists("../modelos/modelo_gbm_p2_esp.rds")){
-  modelo_gbm_p2_esp <- readRDS(file.path("../modelos", "modelo_gbm_p2_esp.rds"))
+if(file.exists(file.path("modelos", "modelo_gbm_p2_esp.rds"))){
+  modelo_gbm_p2_esp <- readRDS(file.path("modelos", "modelo_gbm_p2_esp.rds"))
 }else{
   modelo_gbm_p2_esp <- train(
                             Class ~ ., 
@@ -130,7 +131,7 @@ if(file.exists("../modelos/modelo_gbm_p2_esp.rds")){
                             verbose = FALSE
 )
 
-saveRDS(modelo_gbm_p2_esp, file.path("../modelos", "modelo_gbm_p2_esp.rds"))
+saveRDS(modelo_gbm_p2_esp, file.path("modelos", "modelo_gbm_p2_esp.rds"))
 }
 ```
 
@@ -184,12 +185,12 @@ Una vez seleccionado el modelo, procedemos a guardar los objetos generados para 
 
 ```{r gbm-guardar, showWarnings = FALSE}
 # Guardamos los modelos afinados en archivos .rds
-saveRDS(modelo_gbm_p1_esp, file.path("../modelos", "modelo_gbm_p1.rds"))
-saveRDS(modelo_gbm_p2_esp, file.path("../modelos", "modelo_gbm_p2.rds"))
+saveRDS(modelo_gbm_p1_esp, file.path("modelos", "modelo_gbm_p1.rds"))
+saveRDS(modelo_gbm_p2_esp, file.path("modelos", "modelo_gbm_p2.rds"))
 ```
 
 ```{r gbm-cargar-final} 
 # Guardamos el modelo final elegido (P2 por parsimonia)
 # Para poder usarlo posteriormente
-saveRDS(modelo_gbm_p2_esp, file.path("../modelos", "modelo_gbm_final.rds"))
+saveRDS(modelo_gbm_p2_esp, file.path("modelos", "modelo_gbm_final.rds"))
 ```
