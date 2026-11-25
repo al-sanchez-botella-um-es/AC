@@ -1,13 +1,13 @@
-# Preproceso y Feature Engineering 
+## Preproceso y Feature Engineering 
 En esta sección prepararemos los datos para los modelos predictivos. Generaremos dos versiones del conjunto de entrenamiento: una con preprocesamiento básico y otra con preprocesamiento avanzado/complejo.
 
-## Tratamiento de valores y Transformación
+### Tratamiento de valores y Transformación
 El dataset presenta valores nulos en el conjunto de entrenamiento. Dado que solo tenemos 586 ejemplos de entrenamiento, descartar todas las filas con algún dato faltante supondría perder mucha información útil. De hecho, el análisis exploratorio detectó 6 solicitudes a las que les faltan 5 valores simultáneamente. Pese a ello, para el preprocesado simple (`credit.Train.prep1`), optamos por mantener estas filas y rellenarlas igual que el resto, ya que solo suponen un 1 % del entrenamiento. Además, al rellenar con la moda, A4 recibe u y A5 recibe g, la pareja que siempre aparece junta, por lo que se mantiene la coherencia entre ambas variables.
 
 Utilizamos la mediana para reemplazar los nulos en variables numéricas, ya que no se ve afectada por valores extremos. Por otro lado, para las variables categóricas, aplicamos la moda. 
 
 Para el preprocesado complejo, al principio pensamos que k-vecinos más cercanos (kNN) era la mejor opción para sustituir las variables numéricas, ya que aprovecha la información y los patrones para estimar los valores faltantes a partir de los casos más similares.
-Sin embargo, al final decidimos descartar kNN ya que suponía mayor complejidad y un coste computacional más elevado sin tener mejoras notables comparandolo con la imputación con la mediana.
+Sin embargo, al final decidimos descartar kNN ya que suponía mayor complejidad y un coste computacional más elevado comparandolo con la imputación con la mediana.
 
 Además, buscábamos usar el mismo método tanto para (`credit.Train.prep1`) como (`credit.Train.prep2`), para poder evaluar de forma aislada el efecto de eliminar la variable redundante A4.
 
@@ -130,7 +130,7 @@ credit.Test.prep2$A4 <- NULL
 ```
 
 
-## Comprobación de nulos
+### Comprobación de nulos
 
 ```{r eda-comprobacion-nulos}
 colSums(is.na(credit.Train.prep1))
@@ -142,7 +142,7 @@ colSums(is.na(credit.Test.prep2))
 Todas las columnas de los cuatro conjuntos tienen 0 valores nulos, ya que la imputación cubre todas las variables que los tenían.
 
 
-## Detección de Variables sin Varianza 
+### Detección de Variables sin Varianza 
 
 Si una variable carece de varianza o su varianza es cercana a cero, significa que casi todos sus elementos comparten el mismo valor. En estos casos, lo mejor es eliminarla del conjunto de datos, ya que no aporta información útil al algoritmo para clasificar.
 
