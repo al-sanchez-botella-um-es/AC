@@ -1,3 +1,4 @@
+## Validación común
 Para que todos los modelos se evalúen en igualdad de condiciones y los resultados sean comparables entre sí, definimos una configuración de remuestreo común (control_comun) mediante validación cruzada repetida sobre el conjunto de entrenamiento.
 ```{r control-comun}
 # Vamos a entrenar nuestro modelo con:
