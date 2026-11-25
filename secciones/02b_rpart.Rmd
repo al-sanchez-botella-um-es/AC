@@ -54,7 +54,7 @@ Entrenamos el modelo utilizando validación cruzada repetida. Dividimos los dato
 
 ```{r, rpart-pasada1}
 set.seed(1234)
-if (file.exists("rpart_1.rds")) {
+if (file.exists(file.path("../modelos", "rpart_1.rds"))) {
   modelo_rpart_1 <- readRDS(file.path("../modelos", "rpart_1.rds")) # ya entrenado: se reutiliza
 } else {
   modelo_rpart_1 = train(
@@ -114,7 +114,7 @@ grid.cp2 <- data.frame(
 
 set.seed(1234)
 
-if (file.exists("rpart_2.rds")) {
+if (file.exists(file.path("../modelos", "rpart_2.rds"))) {
   modelo_rpart_2 <- readRDS(file.path("../modelos", "rpart_2.rds")) # ya entrenado: se reutiliza
 } else {
   modelo_rpart_2 <- train(
