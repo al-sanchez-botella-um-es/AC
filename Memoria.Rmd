@@ -99,6 +99,9 @@ nrow(credit.Datos.Test)
 ```{r child = file.path("secciones", "01_EDA_preproceso.Rmd")}
 ```
 
+```{r child = file.path("secciones", "01c_PCA.Rmd")}
+```
+
 # Entrenamiento de modelos
 
 ```{r child = file.path("secciones", "02_entrenamiento.Rmd")}
