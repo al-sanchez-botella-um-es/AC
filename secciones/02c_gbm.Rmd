@@ -1,0 +1,198 @@
+## Entrenamiento de Gradient Boosting Machine (GBM)
+
+En esta sección evaluaremos el rendimiento del algoritmo *Stochastic Gradient Boosting* (`gbm`). 
+Este algoritmo pertenece a los modelos complejos y basa su aprendizaje en ensamblajes de árboles de decisión (boosting). Específicamente, entrena de forma secuencial varios modelos donde cada modelo posterior se ajusta tratando de corregir los errores de los modelos anteriores. 
+
+### Encontrar hiperparámetros y ajustar modelo final
+Este algoritmo tiene cuatro hiperparámetros de configuración accesibles en Caret:
+*   `n.trees`: Se refiere al número de árboles a crear, ya que cada iteración de boosting genera un árbol que se añade al conjunto total.
+*   `interaction.depth`: La profundidad máxima por árbol.
+*   `shrinkage`: Se refiere a un parámetro que controla el crecimiento de los árboles.
+*   `n.minobsinnode`: El número de ejemplos que debe haber como mínimo, bajo un nodo, para que éste pueda considerarse un nodo hoja.
+
+Para encontrar la mejor combinación, diseñamos nuestra propia estrategia de búsqueda en malla (`grid search`). A diferencia de otros que mantienen las variables fijas, con `gbm` forzamos la variación de los cuatro hiperparámetros.
+
+```{r gbm-hiperparametros}
+# Vamos a entrenar nuestro modelo con lo ajustado anteriormente:
+#method = "repeatedcv": Usaremos la técnica de Validación Cruzada Repetida
+#number = 10: dividimos en 10 trozos iguales los datos de training. Utilizando 9 para entrenar y 1 para examinar,probando todas las combinaciones.
+#repeats = 3: El proceso completo lo va a repetir 3 veces para que la estimación sea lo más realista posible sin que se sobreentrene.
+
+# Se crea cruzando todas las combinaciones posibles de la instrucción anterior siguiendo la estructura indicada
+grid_gbm_inicial <- expand.grid(
+                        interaction.depth = c(1, 2), #Le dice al algoritmo que pruebe árboles de decisión que tengan una profundidad máxima de 1 nivel, y luego pruebe con árboles de 2 niveles.
+                        n.trees = c(50, 100, 150, 200, 300, 500), # Se amplía por arriba hasta 300 y 500 antes de afinar
+                        shrinkage = c(0.1, 0.001), #tasa de aprendizaje que evita el sobreajuste.
+                        n.minobsinnode = c(5, 10) # obliga a que las hojas nodo de los árboles tengan al menos 5 o 10 observaciones para evitar que el árbol se vuelva demasiado específico y el modelo se sobreentrene.
+)
+```
+
+### Entrenamiento inicial sobre P1 y P2
+
+```{r gbm-entrenamiento-inicial, warning=FALSE}
+# Durante la validación cruzada aparecieron avisos en A6 y A7 porque tienen frecuencia baja, ya lo habíamos detectado antes.
+#Sin embargo, gbm los gestiona automáticamente sin afectar al entrenamiento ni al rendimiento.
+set.seed(1234)
+# Comprobamos que exista y si existe reusa el .rds, sino se entrena y se guarda
+if(file.exists(file.path("modelos", "modelo_gbm_p1_ini.rds"))){
+  modelo_gbm_p1_ini <- readRDS(file.path("modelos", "modelo_gbm_p1_ini.rds")) # se reutiliza
+}else{#Se entrena y se guarda
+modelo_gbm_p1_ini <- train(
+                            Class ~ ., 
+                            data = credit.Train.prep1,
+                            method = "gbm",
+                            trControl = control_comun,
+                            tuneGrid = grid_gbm_inicial,
+                            verbose = FALSE
+)
+#Guardamos los resultados
+saveRDS(modelo_gbm_p1_ini, file.path("modelos", "modelo_gbm_p1_ini.rds"))
+}
+set.seed(1234)
+if(file.exists(file.path("modelos", "modelo_gbm_p2_ini.rds"))){
+  modelo_gbm_p2_ini <- readRDS(file.path("modelos", "modelo_gbm_p2_ini.rds")) # se reutiliza
+}else{
+modelo_gbm_p2_ini <- train(
+                            Class ~ ., 
+                            data = credit.Train.prep2,
+                            method = "gbm",
+                            trControl = control_comun,
+                            tuneGrid = grid_gbm_inicial,
+                            verbose = FALSE
+)
+#Guardamos los resultados
+saveRDS(modelo_gbm_p2_ini, file.path("modelos", "modelo_gbm_p2_ini.rds"))
+}
+```
+
+Cargamos los .rds del chunk anterior para mostrar: bestTune. Y además, añadimos los gráficos de ambos modelos.
+
+```{r gbm-mejores-parametros-inicial}
+# Mostramos los mejores parámetros encontrados para afinar en el siguiente paso
+print(modelo_gbm_p1_ini$bestTune)
+print(modelo_gbm_p2_ini$bestTune)
+
+#Mostramos los gráficos resultantes
+plot(modelo_gbm_p1_ini, main = "GBM inicial - Preprocesado 1")
+plot(modelo_gbm_p2_ini, main = "GBM inicial - Preprocesado 2")
+```
+
+En los gráficos del entrenamiento inicial se observa que con shrinkage = `r modelo_gbm_p1_ini$bestTune$shrinkage` el Accuracy se mantiene estable alrededor de 0.85 tanto para profundidad 1 como para profundidad 2, mientras que con `r modelo_gbm_p2_ini$bestTune$shrinkage`` empieza con valores más bajos y necesita más iteraciones para estabilizarse.
+
+El modelo alcanza su máximo rendimiento con árboles de profundidad `r modelo_gbm_p1_ini$bestTune$interaction.depth` indicando que el algoritmo funciona mejor cuando las reglas de decisión son simples. Con shrinkage = `r modelo_gbm_p1_ini$bestTune$shrinkage`, situando el óptimo en torno a `r modelo_gbm_p1_ini$bestTune$n.trees` árboles dentro de la malla inicial que llega hasta `r max(grid_gbm_inicial$n.trees)`.
+
+
+### Entrenamiento Específico sobre P1 y P2
+Para esta parte, vamos a volver a entrenar los modelos usando los datos que han salido como mejores anteriormente.
+
+Para asegurar que hemos alcanzado el verdadero máximo global de rendimiento y no nos hemos quedado limitados por limite superior de la malla inicial, realizamos una segunda pasada para estar seguros. 
+En esta etapa, fijamos la tasa de aprendizaje (shrinkage = 0.1) y la profundidad (interaction.depth = 1), mantenemos los dos valores óptimos de n.minobsinnode (5 y 10), y densificamos la búsqueda del número de árboles alrededor de las 200 iteraciones, explorando el rango de 170 a 260 árboles en pasos de 10.
+
+```{r gbm-hiperparametros-especifico}
+# Asumiendo bestTune elegimos:
+grid_gbm_especifico <- expand.grid (
+                                  n.trees = seq(170, 260, by = 10), # Búsqueda más densa alrededor de los mejores resultados indicados anteriormente
+                                  interaction.depth = 1,            
+                                  shrinkage = 0.1,                  
+                                  n.minobsinnode = c(5,10)               
+)
+```
+
+Hacemos lo mismo que antes pero ahora con los datos que suponemos que darán los mejores resultados.
+
+```{r gbm-entrenamiento-especifico, warning=FALSE}
+# Durante la validación cruzada pueden aparecer avisos en A6 y A7 por baja frecuencia
+# gbm los gestiona para que no afecten al entrenamiento ni al rendimiento
+set.seed(1234)
+if(file.exists(file.path("modelos", "modelo_gbm_p1_esp.rds"))){
+  modelo_gbm_p1_esp <- readRDS(file.path("modelos", "modelo_gbm_p1_esp.rds")) # se reutiliza
+}else{#Se entrena y se guarda
+modelo_gbm_p1_esp <- train(
+                            Class ~ ., 
+                            data = credit.Train.prep1,
+                            method = "gbm",
+                            trControl = control_comun,
+                            tuneGrid = grid_gbm_especifico,
+                            verbose = FALSE
+)
+saveRDS(modelo_gbm_p1_esp, file.path("modelos", "modelo_gbm_p1_esp.rds"))
+}
+
+set.seed(1234)
+if(file.exists(file.path("modelos", "modelo_gbm_p2_esp.rds"))){
+  modelo_gbm_p2_esp <- readRDS(file.path("modelos", "modelo_gbm_p2_esp.rds"))
+}else{
+  modelo_gbm_p2_esp <- train(
+                            Class ~ ., 
+                            data = credit.Train.prep2,
+                            method = "gbm",
+                            trControl = control_comun,
+                            tuneGrid = grid_gbm_especifico,
+                            verbose = FALSE
+)
+
+saveRDS(modelo_gbm_p2_esp, file.path("modelos", "modelo_gbm_p2_esp.rds"))
+}
+```
+
+Hemos declarado en el chunk de arriba `eval=FALSE` ya que sino salían avisos en A6 y A7 debido a su baja frecuencia.Además, ya lo habíamos tenido en cuenta al preprocesar.
+
+```{r gbm-mejores-parametros-especifico}
+modelo_gbm_p1_esp$bestTune
+modelo_gbm_p2_esp$bestTune
+```
+Tras realizar una búsqueda específica, ambos preprocesados coinciden en la profundidad de árbol (interaction.depth = `r modelo_gbm_p1_esp$bestTune$interaction.depth`), la tasa de aprendizaje (shrinkage = 0.1) y el tamaño mínimo de nodo terminal (n.minobsinnode = `r modelo_gbm_p1_esp$bestTune$n.minobsinnode`), diferenciándose únicamente en el número de iteraciones.
+Donde ambos modelos P1 y P2 alcanzan su óptimo en n.trees = `r modelo_gbm_p1_esp$bestTune$n.trees`, alcanzando el mismo rendimiento con un poco menos de árboles.
+
+### Comparamos modelos P1 y P2 
+```{r gbm-comparacion}
+# Extraemos los resultados de ambos modelos
+resultados_gbm <- resamples(list(
+  GBM_P1 = modelo_gbm_p1_esp,
+  GBM_P2 = modelo_gbm_p2_esp
+))
+
+# Resumen estadístico numérico
+summary(resultados_gbm)
+
+# Comparación gráfica
+dotplot(resultados_gbm, main = "Comparación de Rendimiento: GBM P1 vs P2")
+
+# Test de diferencias significativas
+diferencias <- diff(resultados_gbm)
+summary(diferencias)
+```
+
+En el dotplot() se observa que las distribuciones de Accuracy y Kappa de GBM_P1 y GBM_P2 se solapan a lo largo de los muestreos, lo que indica que ambos preprocesados tienen un comportamiento casi idéntico.
+
+```{r gbm-extraer-datos-comparacion, include=FALSE}
+
+res_diff <- summary(diferencias)
+p_accuracy <- as.numeric(res_diff$table$Accuracy["GBM_P2", "GBM_P1"])
+p_kappa <- as.numeric(res_diff$table$Kappa["GBM_P2", "GBM_P1"])
+dif_accuracy <- as.numeric(res_diff$table$Accuracy["GBM_P1", "GBM_P2"])
+dif_kappa <- as.numeric(res_diff$table$Kappa["GBM_P1", "GBM_P2"])
+
+```
+
+El análisis de los resultados mediante la función `resamples()` y el test estadístico `diff()` muestra p-valores muy superiores al nivel de significancia de 0.05 (`r round(p_accuracy, 4)` para Accuracy y `r round(p_kappa, 4)` para Kappa).
+
+Esto confirma que no existe una diferencia estadísticamente significativa entre usar el Preprocesado 1 (con todas las variables) y el Preprocesado 2 (sin la variable A4). Las estimaciones de la diferencia (`r round(dif_accuracy, 4)` en Accuracy y `r round(dif_kappa, 4)` en Kappa) reflejan un rendimiento prácticamente equivalente entre ambos preprocesados.
+
+Si aplicamos el *Principio de Parsimonia*, seleccionamos el modelo entrenado sobre el Preprocesado 2 como nuestro modelo definitivo para esta fase, ya que mantiene el mismo nivel de rendimiento eliminando una columna redundante (A4). Así garantizamos un modelo más simple y eficiente.
+
+### Exportación de los Modelos Finales
+
+Una vez seleccionado el modelo, procedemos a guardar los objetos generados para que puedan ser combinados y evaluados en la fase final del proyecto sin necesidad de volver a entrenarlos.
+
+```{r gbm-guardar, showWarnings = FALSE}
+# Guardamos los modelos afinados en archivos .rds
+saveRDS(modelo_gbm_p1_esp, file.path("modelos", "modelo_gbm_p1.rds"))
+saveRDS(modelo_gbm_p2_esp, file.path("modelos", "modelo_gbm_p2.rds"))
+```
+
+```{r gbm-cargar-final} 
+# Guardamos el modelo final elegido (P2 por parsimonia)
+# Para poder usarlo posteriormente
+saveRDS(modelo_gbm_p2_esp, file.path("modelos", "modelo_gbm_final.rds"))
+```
