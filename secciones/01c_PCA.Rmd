@@ -1,0 +1,127 @@
+## Análisis de componentes principales (PCA)
+
+El PCA solo admite variables numéricas y no admite valores nulos, por lo que lo realizamos con los 6 predictores numéricos (A2, A3, A8, A11, A14 y A15) del conjunto de entrenamiento una vez aplicado el preprocesamiento (credit.Train.prep1), descrito en la anterior sección. Durante este proceso, los valores nulos numéricos se imputan mediante la mediana. Además, las 5 edades inferiores a 16 años se consideran valores anómalos, se transforman en nulos y se imputan de la misma manera. 
+
+Por último, aplicamos la transformación Yeo-Johnson a todas las variables numéricas para reducir el efecto que tienen los valores extremos A14 y A15, que sin transformar aplastarían el biplot.
+
+```{r pca-preparar}
+# 6 predictores numéricos del entrenamiento preprocesado (sin nulos)
+vars.num <- c("A2", "A3", "A8", "A11", "A14", "A15")
+Numeros <- credit.Train.prep1[vars.num]
+stopifnot(!anyNA(Numeros))
+
+# Números con coma decimal y los decimales que pidamos (33,0 en vez de 33)
+f <- function(x, d = 1) format(round(x, d), nsmall = d, decimal.mark = ",")
+
+# Varianza de cada variable tras el preproceso
+varianzas <- apply(Numeros, 2, var)
+round(varianzas, 3)
+```
+
+Yeo-Johnson reduce la asimetría pero no centra ni escala las variables, y sus varianzas siguen siendo muy distintas: van desde `r f(min(varianzas), 3)` hasta `r f(max(varianzas), 1)` (`r names(which.max(varianzas))`). Esta diferencia se debe a la escala en que se mide cada variable y no a que unas contengan más información. Por eso mantenemos el escalado (`scale. = TRUE`): sin él, `r names(which.max(varianzas))` dominaría el primer componente solo por su magnitud.
+
+Antes de calcular el PCA miramos cómo se relacionan las variables entre sí.
+
+```{r pca-correlaciones, echo=FALSE, fig.height=5, fig.width=5}
+R <- cor(Numeros)
+corrplot::corrplot(R)
+```
+
+El gráfico de correlaciones muestra lo siguiente:
+
+- La correlación más alta es la de A11 con A15 (`r f(R["A11", "A15"], 2)`). A2, A3, A8 y A11 están correlacionadas positivamente de forma moderada entre sí, por ejemplo A8 con A11 (`r f(R["A8", "A11"], 2)`), A3 con A8 (`r f(R["A3", "A8"], 2)`) y A2 con A8 (`r f(R["A2", "A8"], 2)`).
+- A14 tiene correlaciones negativas y pequeñas con las demás, la más visible con A3 (`r f(R["A3", "A14"], 2)`).
+- A15 se correlaciona sobre todo con A11 y apenas con las demás.
+
+Ninguna correlación es alta (la mayor es `r f(max(R[upper.tri(R)]), 2)`), así que no hay variables redundantes entre las numéricas y las variables aportan información bastante independiente.
+
+### Calculo del PCA
+
+```{r pca-calculo}
+# Datos y clase que usa todo el PCA (cambiar solo estas dos líneas)
+pca.datos <- credit.Train.prep1[, vars.num]
+pca.clase <- relevel(credit.Train.prep1$Class, ref = "si")
+
+# PCA con las variables centradas y escaladas
+pca_result <- prcomp(pca.datos, scale. = TRUE)
+
+# El signo de un componente es arbitrario: lo giramos (loadings y puntuaciones a la vez)
+# para que la suma de los loadings de cada componente sea positiva
+signos <- sign(colSums(pca_result$rotation))
+pca_result$rotation <- sweep(pca_result$rotation, 2, signos, "*")
+pca_result$x        <- sweep(pca_result$x,        2, signos, "*")
+
+# Proporción de varianza explicada (PVE) de cada componente
+PVE <- pca_result$sdev^2 / sum(pca_result$sdev^2)
+
+# Medias de PC1 y PC2 en cada clase, para citarlas en el texto
+medias.PC1 <- tapply(pca_result$x[, "PC1"], pca.clase, mean)
+medias.PC2 <- tapply(pca_result$x[, "PC2"], pca.clase, mean)
+
+# Loading de una variable en un componente, ya formateado
+carga <- function(v, pc) f(pca_result$rotation[v, pc], 2)
+
+# Desviación típica, proporción de varianza explicada (PVE) y PVE acumulada
+summary(pca_result)
+```
+
+```{r pca-scree, echo=FALSE, fig.height=4, fig.width=8}
+comp <- seq_along(PVE)
+
+PVEplot <- ggplot(data.frame(comp, PVE), aes(comp, PVE)) +
+  geom_point() + geom_line() +
+  xlab("Componente principal") + ylab("PVE") +
+  ggtitle("Scree plot") + ylim(0, 1)
+
+cumPVE <- ggplot(data.frame(comp, PVE.acum = cumsum(PVE)), aes(comp, PVE.acum)) +
+  geom_point() + geom_line() +
+  xlab("Componente principal") + ylab(NULL) +
+  ggtitle("Scree plot acumulado") + ylim(0, 1)
+
+grid.arrange(PVEplot, cumPVE, ncol = 2)
+```
+
+En el scree plot, PC1 explica el `r f(100 * PVE[1], 0)` % de la variabilidad, PC2 el `r f(100 * PVE[2], 0)` % y los siguientes `r f(100 * PVE[3], 0)` %, `r f(100 * PVE[4], 0)` %, `r f(100 * PVE[5], 0)` % y `r f(100 * PVE[6], 0)` %, sin un codo claro. Con el criterio de Kaiser (valor propio mayor que 1) nos quedaríamos con `r sum(pca_result$sdev^2 > 1)` componentes; el valor propio de PC3 es `r f(pca_result$sdev[3]^2, 2)`, es decir, está en el límite. En el gráfico acumulado, 2 componentes explican el `r f(100 * sum(PVE[1:2]), 0)` % de la variabilidad, 3 el `r f(100 * sum(PVE[1:3]), 0)` %, 4 el `r f(100 * sum(PVE[1:4]), 0)` % y 5 el `r f(100 * sum(PVE[1:5]), 0)` %, por lo que con el umbral típico del 80 % harían falta `r which(cumsum(PVE) >= 0.8)[1]`.
+
+**Biplot coloreado por la clase.**
+
+```{r pca-biplot, echo=FALSE, fig.height=6, fig.width=8}
+autoplot(pca_result, data = credit.Train.prep1,
+         colour = "Class",
+         loadings = TRUE, loadings.colour = "blue",
+         loadings.label = TRUE, loadings.label.size = 3) +
+  labs(title = "Biplot PC1-PC2 coloreado por clase (datos preprocesados)", colour = "Clase")
+
+# Loadings de cada componente
+round(pca_result$rotation, 3)
+
+```
+
+En el biplot, A11, A8, A3, A15 y A2 apuntan hacia la derecha, lo que indica que son las variables que más definen PC1, y A14 apunta en sentido contrario. En PC2, A15 y A11 apuntan hacia arriba y A2, A3 y A8 hacia abajo, así que PC2 contrapone esos dos grupos de variables. Las solicitudes rechazadas se agrupan más hacia la izquierda, mientras que las aprobadas se dispersan más hacia la derecha, en la dirección de las flechas de A11, A8 y A3. La transformación Yeo-Johnson evita que unos pocos valores extremos aplasten la nube de puntos.
+
+### Interpretación del PCA
+
+Resultados obtenidos con las `r nrow(pca.datos)` solicitudes de entrenamiento preprocesadas.
+
+```{r pca-clases, echo=F}
+# Media y desviación típica de PC1 y PC2 en cada clase
+tabla.clases <- aggregate(pca_result$x[, 1:2],
+                          by = list(Class = pca.clase),
+                          FUN = function(x) round(c(media = mean(x), sd = sd(x)), 2))
+
+# Aplanamos las columnas de tipo matriz para poder mostrar la tabla
+knitr::kable(do.call(data.frame, tabla.clases))
+```
+
+**¿Sirve el PCA para ver la separabilidad de las clases?**
+
+Solo de forma parcial. PC1 y PC2 recogen el `r f(100 * sum(PVE[1:2]), 0)` % de la variabilidad, así que el biplot muestra solo la mitad de la información. Hay cierta separación a lo largo de PC1 (media de `r f(medias.PC1["no"], 2)` en las rechazadas y de `r f(medias.PC1["si"], 2)` en las aprobadas), pero ambas clases se solapan en la zona central y PC2 las distingue poco (medias de `r f(medias.PC2["no"], 2)` y `r f(medias.PC2["si"], 2)`). Que haya solape en este plano no significa que las clases no sean separables: el PCA solo usa las 6 numéricas y busca la máxima varianza, no la separación entre clases, y deja fuera las categóricas, como A9, que por sí sola acierta el 85,7 %.
+
+El signo de un componente es arbitrario: hemos girado cada uno para que la suma de sus loadings sea positiva, por lo que lo importante son los pesos relativos entre variables.
+
+**¿Cómo se interpretan PC1 y PC2?**
+
+- **PC1 (`r f(100 * PVE[1])` %):** A11 (`r carga("A11", "PC1")`), A8 (`r carga("A8", "PC1")`), A3 (`r carga("A3", "PC1")`), A15 (`r carga("A15", "PC1")`) y A2 (`r carga("A2", "PC1")`) pesan con el mismo signo, y A14 pesa en sentido contrario (`r carga("A14", "PC1")`). Es un eje "general" que sube cuando suben a la vez esas variables, y es el que más se relaciona con la clase: a la derecha hay más solicitudes aprobadas.
+- **PC2 (`r f(100 * PVE[2])` %):** contrapone A15 (`r carga("A15", "PC2")`) y A11 (`r carga("A11", "PC2")`) a A2 (`r carga("A2", "PC2")`), A3 (`r carga("A3", "PC2")`) y A8 (`r carga("A8", "PC2")`). Recoge lo que distingue a los solicitantes según esos dos grupos de variables una vez descontado PC1.
+
+**Conclusión.** Para alcanzar el 80 % de la varianza explicada se necesitan `r which(cumsum(PVE) >= 0.8)[1]` componentes. Por tanto, el PCA no consigue reducir significativamente la dimensión de estos datos, ya que necesita conservar la mayoría de las variables numéricas. Además, al trabajar únicamente con variables numéricas y no tener en cuenta las clases, puede no resultar tan útil para distinguirlas como A9, que es la variable que más separa ambas clases en nuestro análisis exploratorio. De cara al modelado, no se debería usar el PCA para el preprocesado.
