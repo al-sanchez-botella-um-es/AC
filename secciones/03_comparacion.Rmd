@@ -1,0 +1,42 @@
+## Comparación de modelos
+
+Vamos a comparar todos los modelos resultados de la sección anterior, para ello vamos a comprobar que efectivamente todos usan el mismo pliegues.
+
+```{r check-pliegues}
+identical(modelo_rpart_final$control$index, modelo_nnet_ini$control$index)
+identical(modelo_rpart_final$control$index, modelo_gbm_p1_esp$control$index)
+identical(modelo_rpart_final$control$index, modelo_gbm_p2_esp$control$index)
+```
+
+Ahora procedemos a usar un `resample` para comparar los resultados de los modelos.
+
+```{r comparacion-modelos}
+# Creamos la lista para hacer el resample
+modelos<- list(
+  GBM1 = modelo_gbm_p1_esp,
+  GBM2 = modelo_gbm_p2_esp,
+  CART = modelo_rpart_final,
+  NNET = modelo_nnet_ini
+)
+
+# Hacemos resample
+resamps <- resamples(modelos)
+
+# Mostramos datos
+summary(resamps)
+dotplot(resamps, metric = "Accuracy")
+
+dif <- diff(resamps)
+summary(dif)
+sdif <- summary(dif)
+
+```
+
+Para comparar los modelos se utilizaron los mismos pliegues de validación cruzada y se calcularon las diferencias de accuracy y kappa entre todas las parejas mediante `diff(resamps)`, con corrección de Bonferroni. Ninguna diferencia resultó significativa (p-valor ajustado mínimo = `r min(sdif$table$Accuracy[lower.tri(sdif$table$Accuracy)])` en accuracy, frente a un umbral de 0.05). Las diferencias en accuracy media entre modelos son inferiores a 0.4 puntos porcentuales (GBM-P1 frente a CART: 0.0034). Al no existir evidencia de que ningún modelo sea mejor, y siguiendo el principio de parsimonia, se selecciona el modelo más sencillo e interpretable: el árbol de clasificación (`rpart`).
+
+```{r, decision-final}
+modelo_elegido <- modelo_rpart_final
+```
+
+
+
