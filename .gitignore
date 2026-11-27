@@ -60,3 +60,12 @@ rsconnect/
 Memoria.html
 
 # End of https://www.toptal.com/developers/gitignore/api/r
+
+# Ficheros que salen al compilar un apartado suelto o al revisar PR
+secciones/*_files/
+secciones/*.html
+secciones/modelos/
+*.diff
+
+# Sesión final: se genera solo para la entrega
+SesionFinal.RData
