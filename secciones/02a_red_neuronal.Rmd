@@ -25,12 +25,9 @@ Esta malla es pequeña, y caretML avisa de que `nnet` es bastante sensible a los
 
 En `size` llegamos hasta 10 neuronas para ver si una red más grande funciona mejor. En `decay` cada valor es 10 veces el anterior (0.001, 0.01, 0.1), porque pasar, por ejemplo, de 0.001 a 0.002 apenas cambia nada y lo que nos interesa es probar penalizaciones muy distintas. Además, añadimos 0.5 como penalización fuerte. Según los resultados haremos una segunda malla.
 
-También usamos la misma validación y semilla que en GBM para poder comparar los modelos después.
+Usamos el `control_comun` definido en el apartado de validación común y la misma semilla que en el resto de modelos, para que después se puedan comparar.
 
 ```{r nnet-malla-inicial}
-# Misma validación que en GBM. Validación cruzada de 10 pliegues repetida 3 veces
-control_comun <- trainControl(method = "repeatedcv", number = 10, repeats = 3)
-
 # Malla inicial ampliada respecto a la de caret por defecto
 grid_nnet_inicial <- expand.grid(
   size  = c(1, 3, 5, 7, 10),            # neuronas de la capa oculta
@@ -50,28 +47,27 @@ No quitamos estas columnas de todo el conjunto porque, con todos los datos, sí 
 
 Al repetir el entrenamiento con `zv`, los avisos desaparecen y los resultados son prácticamente iguales, así que esas columnas no aportaban nada.
 
-```{r nnet-entrenamiento-inicial, eval=FALSE}
-# Este chunk solo se ejecuta una vez. Después leemos el modelo guardado
+```{r nnet-entrenamiento-inicial}
+# Si el modelo ya está guardado se carga. 
 set.seed(1234)
-
-modelo_nnet_ini <- train(
-  Class ~ .,
-  data = credit.Train.prep2,
-  method = "nnet",
-  trControl = control_comun,
-  tuneGrid = grid_nnet_inicial,
-  preProcess = c("zv", "center", "scale"), # quita columnas constantes en el pliegue y normaliza
-  MaxNWts = 10000, # límite de pesos de la red
-  trace = FALSE # quita los mensajes de cada iteración
-)
-
-saveRDS(modelo_nnet_ini, file.path("modelos", "nnet_ini.rds"))
-```
-
-```{r nnet-cargar-inicial}
-modelo_nnet_ini <- readRDS(file.path("modelos", "nnet_ini.rds"))
+if (file.exists(file.path("modelos", "nnet_ini.rds"))) {
+  modelo_nnet_ini <- readRDS(file.path("modelos", "nnet_ini.rds"))
+} else { # si no, se entrena y se guarda
+  modelo_nnet_ini <- train(
+    Class ~ .,
+    data = credit.Train.prep2,
+    method = "nnet",
+    trControl = control_comun,
+    tuneGrid = grid_nnet_inicial,
+    preProcess = c("zv", "center", "scale"), # quita columnas constantes en el pliegue y normaliza
+    MaxNWts = 10000, # límite de pesos de la red
+    trace = FALSE # quita los mensajes de cada iteración
+  )
+  saveRDS(modelo_nnet_ini, file.path("modelos", "nnet_ini.rds"))
+}
 modelo_nnet_ini
 ```
+
 
 ```{r nnet-grafico-inicial}
 plot(modelo_nnet_ini)
@@ -102,26 +98,23 @@ grid_nnet_2 <- expand.grid(
 )
 ```
 
-```{r nnet-entrenamiento-2, eval=FALSE}
-# Este chunk solo se ejecuta una vez; después leemos el modelo guardado
+```{r nnet-entrenamiento-2}
 set.seed(1234)
-
-modelo_nnet_2 <- train(
-  Class ~ .,
-  data = credit.Train.prep2,
-  method = "nnet",
-  trControl = control_comun,
-  tuneGrid = grid_nnet_2,
-  preProcess = c("zv", "center", "scale"),
-  MaxNWts = 10000,
-  trace = FALSE
-)
-
-saveRDS(modelo_nnet_2, file.path("modelos", "nnet_2.rds"))
-```
-
-```{r nnet-cargar-2}
-modelo_nnet_2 <- readRDS(file.path("modelos", "nnet_2.rds"))
+if (file.exists(file.path("modelos", "nnet_2.rds"))) {
+  modelo_nnet_2 <- readRDS(file.path("modelos", "nnet_2.rds"))
+} else {
+  modelo_nnet_2 <- train(
+    Class ~ .,
+    data = credit.Train.prep2,
+    method = "nnet",
+    trControl = control_comun,
+    tuneGrid = grid_nnet_2,
+    preProcess = c("zv", "center", "scale"),
+    MaxNWts = 10000,
+    trace = FALSE
+  )
+  saveRDS(modelo_nnet_2, file.path("modelos", "nnet_2.rds"))
+}
 modelo_nnet_2
 ```
 
@@ -154,31 +147,29 @@ modelo_nnet_ini$finalModel$convergence
 
 Como caret no incluye `maxit` en la malla, lo probamos aparte con un bucle, igual que hace caretML con `ntree` en random forest. Fijamos la mejor combinación (`size = 10` y `decay = 0.5`) y entrenamos con `maxit` = 100, 300 y 500, usando la misma validación y semilla para que la comparación sea justa.
 
-```{r nnet-maxit, eval=FALSE}
-# Este chunk solo se ejecuta una vez; después leemos los modelos guardados
+```{r nnet-maxit}
 grid_nnet_final <- data.frame(size = 10, decay = 0.5)
 
-modelos_maxit <- list()
-for (it in c(100, 300, 500)) {
-  set.seed(1234)
-  modelos_maxit[[paste0("maxit_", it)]] <- train(
-    Class ~ .,
-    data = credit.Train.prep2,
-    method = "nnet",
-    trControl = control_comun,
-    tuneGrid = grid_nnet_final,
-    preProcess = c("zv", "center", "scale"),
-    MaxNWts = 10000,
-    trace = FALSE,
-    maxit = it   # caret se lo pasa directamente a nnet()
-  )
+if (file.exists(file.path("modelos", "nnet_maxit.rds"))) {
+  modelos_maxit <- readRDS(file.path("modelos", "nnet_maxit.rds"))
+} else {
+  modelos_maxit <- list()
+  for (it in c(100, 300, 500)) {
+    set.seed(1234)
+    modelos_maxit[[paste0("maxit_", it)]] <- train(
+      Class ~ .,
+      data = credit.Train.prep2,
+      method = "nnet",
+      trControl = control_comun,
+      tuneGrid = grid_nnet_final,
+      preProcess = c("zv", "center", "scale"),
+      MaxNWts = 10000,
+      trace = FALSE,
+      maxit = it   # caret se lo pasa directamente a nnet()
+    )
+  }
+  saveRDS(modelos_maxit, file.path("modelos", "nnet_maxit.rds"))
 }
-
-saveRDS(modelos_maxit, file.path("modelos", "nnet_maxit.rds"))
-```
-
-```{r nnet-cargar-maxit}
-modelos_maxit <- readRDS(file.path("modelos", "nnet_maxit.rds"))
 
 # Comparamos los tres modelos con los mismos pliegues
 resamps_maxit <- resamples(modelos_maxit)
