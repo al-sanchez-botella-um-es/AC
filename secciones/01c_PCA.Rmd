@@ -10,8 +10,8 @@ vars.num <- c("A2", "A3", "A8", "A11", "A14", "A15")
 Numeros <- credit.Train.prep1[vars.num]
 stopifnot(!anyNA(Numeros))
 
-# Números con coma decimal y los decimales que pidamos (33,0 en vez de 33)
-f <- function(x, d = 1) format(round(x, d), nsmall = d, decimal.mark = ",")
+# Números con punto decimal y los decimales que pidamos (33.0 en vez de 33)
+f <- function(x, d = 1) format(round(x, d), nsmall = d, decimal.mark = ".")
 
 # Varianza de cada variable tras el preproceso
 varianzas <- apply(Numeros, 2, var)
@@ -35,7 +35,7 @@ El gráfico de correlaciones muestra lo siguiente:
 
 Ninguna correlación es alta (la mayor es `r f(max(R[upper.tri(R)]), 2)`), así que no hay variables redundantes entre las numéricas y las variables aportan información bastante independiente.
 
-### Calculo del PCA
+### Cálculo del PCA
 
 ```{r pca-calculo}
 # Datos y clase que usa todo el PCA (cambiar solo estas dos líneas)

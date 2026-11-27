@@ -15,9 +15,9 @@ El análisis monovariable detectó valores en la variable `A2` (edad) inferiores
 
 
 **Justificación de la transformación matemática y categórica:**
-En el análisis de A15 vimos que `log10(A15 + 1)` reduce el efecto de sus valores extremos. Como todas las variables numéricas son asimétricas hacia la derecha, en lugar de transformar solo A15 aplicamos a todas la transformación Yeo-Johnson, que, a diferencia de Box-Cox, admite valores iguales a cero. Por otro lado, el EDA sugirió agrupar categorías poco frecuentes en A6 y A7. No las agrupamos porque agrupar niveles supone una pérdida de información y el número de solicitudes afectadas es muy pequeño. Si los modelos tuvieran problemas con estas categorías, se revisaría esta decisión
+En el análisis de A15 vimos que `log10(A15 + 1)` reduce el efecto de sus valores extremos. Como todas las variables numéricas son asimétricas hacia la derecha, en lugar de transformar solo A15 aplicamos a todas la transformación Yeo-Johnson, que, a diferencia de Box-Cox, admite valores iguales a cero. Por otro lado, el EDA sugirió agrupar categorías poco frecuentes en A6 y A7. No las agrupamos porque agrupar niveles supone una pérdida de información y el número de solicitudes afectadas es muy pequeño. Si los modelos tuvieran problemas con estas categorías, se revisaría esta decisión.
 
-
+**Variables nuevas:** la única que nos planteamos fue la que acabamos de comentar, juntar en una sola categoría las categorías poco frecuentes de A6 y A7, y la descartamos. No creamos otras porque las variables son anónimas: salvo A2, que parece la edad, no sabemos qué significa cada una, así que no podríamos justificar por qué combinarlas.
 
 ```{r eda-preproceso-tratamientoValores}
 #Pasamos los datos originales a un data frame.

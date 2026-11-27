@@ -3,6 +3,8 @@
 En esta sección evaluaremos el rendimiento del algoritmo *Stochastic Gradient Boosting* (`gbm`). 
 Este algoritmo pertenece a los modelos complejos y basa su aprendizaje en ensamblajes de árboles de decisión (boosting). Específicamente, entrena de forma secuencial varios modelos donde cada modelo posterior se ajusta tratando de corregir los errores de los modelos anteriores. 
 
+Lo elegimos por tres razones. Es un modelo complejo, que es lo que pide el enunciado para la técnica que se prueba con dos preprocesados. Pertenece a un paradigma distinto del árbol y de la red: los ensamblajes, que combinan muchos modelos sencillos. Y el enunciado lo recomienda en el Apéndice A y lo usa como ejemplo en el Apéndice B para explicar cómo diseñar la malla.
+
 ### Encontrar hiperparámetros y ajustar modelo final
 
 Caret ajusta cuatro hiperparámetros de gbm:
@@ -12,7 +14,7 @@ Caret ajusta cuatro hiperparámetros de gbm:
 - `shrinkage`: cuánto cuenta cada árbol nuevo (la tasa de aprendizaje). Con un valor pequeño, el modelo aprende más despacio y necesita más árboles.
 - `n.minobsinnode`: cuántas solicitudes tiene que haber como mínimo en cada hoja del árbol. Si es muy pequeño, el árbol puede aprenderse de memoria casos sueltos.
 
-Para encontrar la mejor combinación, diseñamos nuestra propia estrategia de búsqueda en malla (`grid search`). A diferencia de otros que mantienen las variables fijas, con `gbm` forzamos la variación de los cuatro hiperparámetros.
+Nuestra malla es muy parecida al ejemplo del Apéndice B del enunciado, que prueba varios valores en los cuatro hiperparámetros (la malla por defecto de caret deja fijos `shrinkage` y `n.minobsinnode`). Usamos sus mismos valores de profundidad (1 y 2), de `shrinkage` (0.1 y 0.001) y de `n.minobsinnode` (5 y 10), y ampliamos `n.trees` hasta 300 y 500 para comprobar que el mejor número de árboles no se quedaba en el borde de la malla.
 
 ```{r gbm-hiperparametros}
 # Vamos a entrenar nuestro modelo con lo ajustado anteriormente:

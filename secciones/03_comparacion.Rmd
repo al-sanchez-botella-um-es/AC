@@ -34,6 +34,8 @@ sdif <- summary(dif)
 
 ```
 
+Como criterio principal usamos la Accuracy (el porcentaje de aciertos), porque las dos clases están bastante equilibradas en el entrenamiento (`r round(100 * mean(credit.Datos.Train$Class == "si"), 1)` % de *si* y `r round(100 * mean(credit.Datos.Train$Class == "no"), 1)` % de *no*). Con clases tan parecidas, la Accuracy no engaña. El Kappa lo usamos de apoyo, porque descuenta los aciertos que se conseguirían por azar, y con él la conclusión es la misma: ninguna diferencia entre modelos es significativa.
+
 En el `dotplot` se ve la Accuracy media de cada modelo con su intervalo de confianza. Los cuatro intervalos se solapan casi por completo (todos van más o menos de 0.84 a 0.875) y las medias están muy juntas. Esto ya indica que ningún modelo es claramente mejor.
 
 Para comprobarlo usamos `diff()`, que compara cada pareja de modelos en los mismos 30 pliegues. Como comparamos 6 parejas a la vez, `diff()` corrige los p-valores (corrección de Bonferroni) para no encontrar diferencias por casualidad. Ninguna diferencia es significativa: el p-valor corregido más pequeño es `r min(sdif$table$Accuracy[lower.tri(sdif$table$Accuracy)])` en Accuracy, mucho mayor que 0.05. Además, las diferencias de Accuracy media entre modelos son menores de 0.4 puntos porcentuales (la mayor, entre GBM1 y CART, es de 0.0034).

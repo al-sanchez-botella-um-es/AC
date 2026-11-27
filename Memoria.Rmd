@@ -2,7 +2,6 @@
 title: "Práctica entregable de Análisis de datos y machine learning con R (caret)"
 subtitle: "Grupo R que R. Aprendizaje Computacional, curso 2026-27"
 author: "Arancha Baena León, Ana Luo Sánchez Botella y Domingo Pujante López de Ochoa"
-date: "2026-11-03"
 output: 
   html_document:
     theme: spacelab
