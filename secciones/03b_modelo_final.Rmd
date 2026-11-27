@@ -1,0 +1,49 @@
+## Modelo final
+
+El modelo final es el árbol de clasificación elegido en la comparación, con `cp` = `r modelo_elegido$bestTune$cp`. No lo volvemos a entrenar, `train()` ya lo ajusta con todo el conjunto de entrenamiento y la mejor configuración.
+
+```{r modelo-final-arbol}
+# El modelo elegido viene de la comparación (modelo_elegido <- modelo_rpart_final)
+modelo_elegido$bestTune
+
+# Dibujo del árbol final
+rpart.plot(modelo_elegido$finalModel)
+```
+
+En el dibujo se puede ver que el árbol solo hace una pregunta: si A9 vale `f` o `t`. 
+Cada caja muestra la clase que predice, la proporción de solicitudes con si y el porcentaje de solicitudes que llegan a ella. 
+
+- Cuando A9=`f`: casi ninguna solicitud es si, así que el árbol predice no. 
+- Cuando A9=`t`: la mayoría son si, así que predice si. 
+
+Es la misma relación que vimos en el análisis exploratorio, donde A9 ya separaba muy bien las dos clases. Con esta única pregunta, el árbol acierta igual que los modelos complejos, como vimos en la comparación.
+
+```{r modelo-final-test}
+# Predicción sobre el test. 
+x_test <- credit.Test.prep2[, names(credit.Test.prep2) != "Class"]
+pred_test <- predict(modelo_elegido, newdata = x_test)
+
+# Matriz de confusión con intervalo binomial al 95 % (Apéndice C)
+cm_final <- confusionMatrix(pred_test, credit.Test.prep2$Class, positive = "si")
+cm_final
+
+# Valores para citar en el texto
+acc_test <- cm_final$overall["Accuracy"]
+ic_bin <- cm_final$overall[c("AccuracyLower", "AccuracyUpper")]
+nir <- cm_final$overall["AccuracyNull"]
+p_nir <- cm_final$overall["AccuracyPValue"]
+```
+
+En la matriz de confusión, las filas son lo que predice el modelo y las columnas la clase real. En el test hay `r nrow(credit.Test.prep2)` solicitudes y el modelo falla en `r cm_final$table["si", "no"] + cm_final$table["no", "si"]`, pero no de la misma forma. 
+Da el crédito a `r cm_final$table["si", "no"]` personas a las que no habría que darselo (falsos positivos), y solo se lo deniega a `r cm_final$table["no", "si"]` que sí deberían recibirlo (falsos negativos). 
+Por eso la sensibilidad (`r round(cm_final$byClass["Sensitivity"], 3)`, la proporción de si que detecta) es mayor que la especificidad (`r round(cm_final$byClass["Specificity"], 3)`, la proporción de no que detecta). El test de McNemar, que también calcula confusionMatrix(), confirma que esta diferencia entre los dos errores no es casualidad (p-valor = `r round(cm_final$overall["McnemarPValue"], 3)`, menor que 0.05).
+
+Por tanto, podemos ver que esto encaja con el dibujo del árbol. Todos los falsos positivos salen de la rama A9=t, que es la única que predice si y la que tiene más mezcla de las dos clases. 
+
+La Accuracy en el test es `r round(acc_test, 3)`. Con un 95 % de confianza, con datos nuevos estaría entre `r round(ic_bin[1], 3)` y `r round(ic_bin[2], 3)`. Este es el intervalo binomial que da confusionMatrix(), que trata cada solicitud como un acierto o un fallo. Es ancho porque el test solo tiene `r nrow(credit.Test.prep2)` casos.
+
+La NIR (No Information Rate) es la Accuracy que tendríamos diciendo siempre la clase más frecuente del test, no (`r round(nir, 3)`). El modelo la supera con mucha diferencia, y el p-valor (`r signif(p_nir, 3)`) está muy por debajo de 0.05. Por tanto, el modelo aprende algo de verdad y no se limita a adivinar la clase mayoritaria.
+
+El Kappa es `r round(cm_final$overall["Kappa"], 3)`. Según la sesión de caret, por debajo de 0.4 se considera pobre y por encima de 0.75 excelente, así que el nuestro indica un acuerdo bueno, más allá del azar.
+
+El test no se ha usado para elegir nada: lo usamos solo aquí, una vez, con el modelo ya elegido. En el apartado siguiente comprobamos este intervalo de otra forma.
