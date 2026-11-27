@@ -1,0 +1,31 @@
+```{r conclusiones-valores, include=FALSE}
+# p-valores de la comparación corregidos con Bonferroni, igual que en summary(dif)
+p_acc_bonf <- p.adjust(sapply(dif$statistics$Accuracy, function(x) x$p.value),
+                       method = "bonferroni")
+```
+
+## El modelo elegido y su rendimiento
+
+Hemos entrenado 4 modelos y ninguno acierta más que los demás. El p-valor más pequeño al compararlos es `r round(min(p_acc_bonf), 3)`, mucho mayor que 0.05. Por eso elegimos el más sencillo, el árbol de decisión, que solo pregunta por el valor de A9.
+
+En el test, con solicitudes que el modelo no había visto nunca, el árbol acierta el `r round(100 * acc_test, 1)` %. Como el test es pequeño, damos también un intervalo: con un 95 % de confianza, con datos nuevos acertaría entre el `r round(100 * ic_bin[1], 1)` % y el `r round(100 * ic_bin[2], 1)` %. El bootstrap da casi lo mismo (del `r round(100 * ic_boot[1], 1)` % al `r round(100 * ic_boot[2], 1)` %), y el resultado de la validación cruzada (`r round(100 * acc_cv, 1)` %) cae dentro, así que el resultado es fiable.
+
+El enunciado dice que se debería llegar con facilidad al 85 %. Nos quedamos muy cerca, y el 85 % está dentro del intervalo.
+
+## Lo que hemos aprendido de los datos
+
+Casi toda la información está en una sola variable, A9. Ya lo vimos en el análisis exploratorio, y los modelos nos lo han confirmado. El árbol solo pregunta por A9 y acierta igual que los modelos complejos. De hecho, gbm también acaba usando árboles de una sola pregunta.
+
+Quitar A4 no cambia el resultado de gbm (p-valor `r round(diferencias$statistics$Accuracy[[1]]$p.value, 3)`, mayor que 0.05), porque A4 y A5 tenían la misma información. Por eso usamos el preprocesado sin A4, que es más sencillo.
+
+## Lo que hemos aprendido de los modelos
+
+Ajustar los hiperparámetros es importante, sobre todo en la red neuronal. Sin penalización, la red de 10 neuronas se aprendía de memoria los datos y bajaba al `r round(100 * acc_10_0, 1)` % de aciertos; con penalización llegaba al `r round(100 * mejor_ini$Accuracy, 1)` %.
+
+Además, un modelo más complejo no siempre es mejor. La red tiene `r length(modelo_nnet_ini$finalModel$wts)` pesos y gbm usa `r modelo_gbm_p2_esp$bestTune$n.trees` árboles, pero ninguno acierta más que un árbol con una sola pregunta, que además se explica en una frase.
+
+## Limitaciones
+
+- El test solo tiene `r nrow(credit.Test.prep2)` solicitudes, por eso el intervalo es ancho.
+- El modelo se equivoca más dando la tarjeta a quien no debería (`r cm_final$table["si", "no"]` veces) que negándosela a quien sí (`r cm_final$table["no", "si"]` veces). Si este error fuera más grave para el banco, se podría cambiar el umbral de decisión con la curva ROC, pero no lo hemos hecho.
+- Las variables son anónimas, así que no sabemos qué significa A9 en la vida real.

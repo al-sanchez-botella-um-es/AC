@@ -130,3 +130,5 @@ nrow(credit.Datos.Test)
 
 # Conclusiones
 
+```{r child = file.path("secciones", "04_conclusiones.Rmd")}
+```
