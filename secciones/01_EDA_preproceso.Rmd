@@ -1,13 +1,12 @@
 ## Preproceso y Feature Engineering 
-En esta sección prepararemos los datos para los modelos predictivos. Generaremos dos versiones del conjunto de entrenamiento: una con preprocesamiento básico y otra con preprocesamiento avanzado/complejo.
+En esta sección preparamos los datos para los modelos. Generamos dos versiones del conjunto de entrenamiento: el preprocesado 1 (P1), con todas las variables, y el preprocesado 2 (P2), igual que P1 pero sin la variable A4. Así podemos medir con gbm si quitar A4 cambia el resultado.
 
 ### Tratamiento de valores y Transformación
-El dataset presenta valores nulos en el conjunto de entrenamiento. Dado que solo tenemos 586 ejemplos de entrenamiento, descartar todas las filas con algún dato faltante supondría perder mucha información útil. De hecho, el análisis exploratorio detectó 6 solicitudes a las que les faltan 5 valores simultáneamente. Pese a ello, para el preprocesado simple (`credit.Train.prep1`), optamos por mantener estas filas y rellenarlas igual que el resto, ya que solo suponen un 1 % del entrenamiento. Además, al rellenar con la moda, A4 recibe u y A5 recibe g, la pareja que siempre aparece junta, por lo que se mantiene la coherencia entre ambas variables.
+Los datos de entrenamiento tienen valores que faltan (nulos). Dado que solo tenemos 586 ejemplos de entrenamiento, descartar todas las filas con algún dato faltante supondría perder mucha información útil. De hecho, el análisis exploratorio detectó 6 solicitudes a las que les faltan 5 valores simultáneamente. Pese a ello, para el preprocesado simple (`credit.Train.prep1`), optamos por mantener estas filas y rellenarlas igual que el resto, ya que solo suponen un 1 % del entrenamiento. Además, al rellenar con la moda, A4 recibe u y A5 recibe g, la pareja que siempre aparece junta, por lo que se mantiene la coherencia entre ambas variables.
 
 Utilizamos la mediana para reemplazar los nulos en variables numéricas, ya que no se ve afectada por valores extremos. Por otro lado, para las variables categóricas, aplicamos la moda. 
 
-Para el preprocesado complejo, al principio pensamos que k-vecinos más cercanos (kNN) era la mejor opción para sustituir las variables numéricas, ya que aprovecha la información y los patrones para estimar los valores faltantes a partir de los casos más similares.
-Sin embargo, al final decidimos descartar kNN ya que suponía mayor complejidad y un coste computacional más elevado comparandolo con la imputación con la mediana.
+Para el preprocesado 2, al principio pensamos en usar k vecinos más cercanos (kNN), que rellena cada valor que falta mirando las solicitudes más parecidas. Sin embargo, lo descartamos porque es más complejo y más lento que rellenar con la mediana (imputación).
 
 Además, buscábamos usar el mismo método tanto para (`credit.Train.prep1`) como (`credit.Train.prep2`), para poder evaluar de forma aislada el efecto de eliminar la variable redundante A4.
 
@@ -105,14 +104,13 @@ credit.Test.prep1 <- cbind(predictores_test_prep1, Class = clase_test)
 
 Inicialmente, diseñamos un preprocesamiento complejo para nuestro segundo conjunto de datos. Este incluía la imputación de nulos mediante k-Vecinos más Cercanos (`knnImpute`), así como el centrado (`center`) y escalado (`scale`) de las variables numéricas para normalizar sus distribuciones.
 
-1. **Invarianza a la escala:** El algoritmo gbm basa su aprendizaje en ensamblajes de árboles de decisión. Los modelos basados en árboles realizan cortes ortogonales en el espacio de características y, por tanto, no son sensibles a la escala ni a la varianza de los datos numéricos. 
-Si aplicaramos centrado y escalado supondría un coste computacional que no aportaría mejoras al modelo.
+1. **Invarianza a la escala:** El algoritmo gbm basa su aprendizaje en ensamblajes de árboles de decisión. Los árboles dividen los datos con preguntas del tipo "¿A15 es mayor que 500?". Si cambiamos la escala de A15, la respuesta es la misma, así que centrar y escalar no les afecta. Por eso, aplicarlo solo haría el proceso más lento sin mejorar el modelo.
 
 2. **Aislamiento del experimento:** El objetivo de tener dos preprocesados es comparar su rendimiento. Si P2 utiliza una imputación distinta (kNN en lugar de mediana) y al mismo tiempo elimina variables, no sabremos a qué factor atribuir la mejora o empeoramiento del modelo.
 
 Por ello, hemos redefinido nuestro Preprocesado 2 (`credit.Train.prep2`). Y a partir de ahora, mantendrá el mismo tipo de limpieza e imputación que P1, pero elimina la variable A4. Como comprobamos en el análisis de los predictores categóricos, A4 y A5 contienen la misma información con distintas etiquetas. Eliminamos A4 en lugar de A5 porque tiene un valor posible (t) que nunca aparece en el entrenamiento.
 
-De modo, que podremos aislar y medir el impacto real de eliminar información redundante en el algoritmo gbm.
+Así, si P1 y P2 dan resultados distintos en gbm, sabremos que es solo por haber quitado A4.
 
 ```{r eda-proproceso-complejo}
 # =====================================================================
@@ -156,18 +154,4 @@ noVarianza
 ```
 Como se puede observar en la tabla generada, todas las variables presentan el valor FALSE en la columna nzv. Por consiguiente, confirmamos que todos los predictores originales poseen la variabilidad suficiente. Basándonos en esta conclusión, no eliminaremos ninguna columna por falta de información.
 
-Como ya eliminamos A4 anteriormente por redundancia, el test de varianza nos confirma que no es necesario eliminar ninguna columna adicional por falta de información. Con esto, nuestros conjuntos de datos quedan listos para la Fase 2.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+Como A4 ya la quitamos en P2 por estar repetida, esta comprobación confirma que no hace falta quitar ninguna otra columna. Con esto, los conjuntos de datos quedan listos para entrenar los modelos (apartado 3).

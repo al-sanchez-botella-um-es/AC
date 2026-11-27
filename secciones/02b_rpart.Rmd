@@ -2,11 +2,6 @@
 
 ### Por qué rpart
 
-```{r, Borrar}
-control_comun <- trainControl(method = "repeatedcv", number = 10, repeats = 3)
-
-```
-
 En esta sección evaluaremos el rendimiento del algoritmo basado en un árbol de decisión `rpart`, lo elegimos por 3 razones:
 
 - Primero, es un modelo muy interpretable: las reglas del árbol se pueden leer y comparar con lo que vimos en el análisis exploratorio.
@@ -101,7 +96,7 @@ g1
 
 Los resultados muestran que la Accuracy mejora desde el valor inicial hasta alcanzar su máximo. A partir de `cp = 0.05`, el rendimiento se mantiene constante hasta el límite superior de nuestra búsqueda ( `cp` = `r cp.mejor1`).
 
-Esto indica que aumentar la complejidad de la poda dentro de ese intervalo no produce mejoras en la capacidad predictiva del modelo.
+Es decir, subir `cp` (podar más el árbol) dentro de ese intervalo no cambia el resultado, porque sale siempre el mismo árbol.
 
 ### Segunda pasada: búsqueda más detallada.
 

@@ -81,7 +81,7 @@ cumPVE <- ggplot(data.frame(comp, PVE.acum = cumsum(PVE)), aes(comp, PVE.acum)) 
 grid.arrange(PVEplot, cumPVE, ncol = 2)
 ```
 
-En el scree plot, PC1 explica el `r f(100 * PVE[1], 0)` % de la variabilidad, PC2 el `r f(100 * PVE[2], 0)` % y los siguientes `r f(100 * PVE[3], 0)` %, `r f(100 * PVE[4], 0)` %, `r f(100 * PVE[5], 0)` % y `r f(100 * PVE[6], 0)` %, sin un codo claro. Con el criterio de Kaiser (valor propio mayor que 1) nos quedaríamos con `r sum(pca_result$sdev^2 > 1)` componentes; el valor propio de PC3 es `r f(pca_result$sdev[3]^2, 2)`, es decir, está en el límite. En el gráfico acumulado, 2 componentes explican el `r f(100 * sum(PVE[1:2]), 0)` % de la variabilidad, 3 el `r f(100 * sum(PVE[1:3]), 0)` %, 4 el `r f(100 * sum(PVE[1:4]), 0)` % y 5 el `r f(100 * sum(PVE[1:5]), 0)` %, por lo que con el umbral típico del 80 % harían falta `r which(cumsum(PVE) >= 0.8)[1]`.
+En el scree plot (el gráfico de cuánta variabilidad explica cada componente), PC1 explica `r f(100 * PVE[1], 0)` % de la variabilidad, PC2 el `r f(100 * PVE[2], 0)` % y los siguientes `r f(100 * PVE[3], 0)` %, `r f(100 * PVE[4], 0)` %, `r f(100 * PVE[5], 0)` % y `r f(100 * PVE[6], 0)` %, sin un codo claro. Con el criterio de Kaiser (quedarnos con los componentes que explican más que una sola variable, es decir, con valor propio mayor que 1) nos quedaríamos con 2 componentes; el valor propio de PC3 es `r f(pca_result$sdev[3]^2, 2)`, es decir, está en el límite. En el gráfico acumulado, 2 componentes explican el `r f(100 * sum(PVE[1:2]), 0)` % de la variabilidad, 3 el `r f(100 * sum(PVE[1:3]), 0)` %, 4 el `r f(100 * sum(PVE[1:4]), 0)` % y 5 el `r f(100 * sum(PVE[1:5]), 0)` %, por lo que con el umbral típico del 80 % harían falta `r which(cumsum(PVE) >= 0.8)[1]`.
 
 **Biplot coloreado por la clase.**
 
@@ -117,7 +117,7 @@ knitr::kable(do.call(data.frame, tabla.clases))
 
 Solo de forma parcial. PC1 y PC2 recogen el `r f(100 * sum(PVE[1:2]), 0)` % de la variabilidad, así que el biplot muestra solo la mitad de la información. Hay cierta separación a lo largo de PC1 (media de `r f(medias.PC1["no"], 2)` en las rechazadas y de `r f(medias.PC1["si"], 2)` en las aprobadas), pero ambas clases se solapan en la zona central y PC2 las distingue poco (medias de `r f(medias.PC2["no"], 2)` y `r f(medias.PC2["si"], 2)`). Que haya solape en este plano no significa que las clases no sean separables: el PCA solo usa las 6 numéricas y busca la máxima varianza, no la separación entre clases, y deja fuera las categóricas, como A9, que por sí sola acierta el 85,7 %.
 
-El signo de un componente es arbitrario: hemos girado cada uno para que la suma de sus loadings sea positiva, por lo que lo importante son los pesos relativos entre variables.
+El signo de cada componente se puede elegir libremente: los hemos girado para que la suma de sus loadings (el peso de cada variable en el componente) sea positiva. Por eso, lo importante no es el signo, sino qué variables pesan más.
 
 **¿Cómo se interpretan PC1 y PC2?**
 

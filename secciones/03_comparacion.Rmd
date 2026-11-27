@@ -1,6 +1,6 @@
 ## Comparación de modelos
 
-Vamos a comparar todos los modelos resultados de la sección anterior, para ello vamos a comprobar que efectivamente todos usan el mismo pliegues.
+Vamos a comparar los cuatro modelos de la sección anterior. Primero comprobamos que todos se han evaluado con los mismos pliegues:
 
 ```{r check-pliegues}
 identical(modelo_rpart_final$control$index, modelo_nnet_ini$control$index)
@@ -8,7 +8,9 @@ identical(modelo_rpart_final$control$index, modelo_gbm_p1_esp$control$index)
 identical(modelo_rpart_final$control$index, modelo_gbm_p2_esp$control$index)
 ```
 
-Ahora procedemos a usar un `resample` para comparar los resultados de los modelos.
+Las tres comprobaciones dan `TRUE`, así que la comparación es justa.
+
+Después juntamos los resultados de los cuatro modelos con `resamples()` y los comparamos:
 
 ```{r comparacion-modelos}
 # Creamos la lista para hacer el resample
@@ -32,7 +34,13 @@ sdif <- summary(dif)
 
 ```
 
-Para comparar los modelos se utilizaron los mismos pliegues de validación cruzada y se calcularon las diferencias de accuracy y kappa entre todas las parejas mediante `diff(resamps)`, con corrección de Bonferroni. Ninguna diferencia resultó significativa (p-valor ajustado mínimo = `r min(sdif$table$Accuracy[lower.tri(sdif$table$Accuracy)])` en accuracy, frente a un umbral de 0.05). Las diferencias en accuracy media entre modelos son inferiores a 0.4 puntos porcentuales (GBM-P1 frente a CART: 0.0034). Al no existir evidencia de que ningún modelo sea mejor, y siguiendo el principio de parsimonia, se selecciona el modelo más sencillo e interpretable: el árbol de clasificación (`rpart`).
+En el `dotplot` se ve la Accuracy media de cada modelo con su intervalo de confianza. Los cuatro intervalos se solapan casi por completo (todos van más o menos de 0.84 a 0.875) y las medias están muy juntas. Esto ya indica que ningún modelo es claramente mejor.
+
+Para comprobarlo usamos `diff()`, que compara cada pareja de modelos en los mismos 30 pliegues. Como comparamos 6 parejas a la vez, `diff()` corrige los p-valores (corrección de Bonferroni) para no encontrar diferencias por casualidad. Ninguna diferencia es significativa: el p-valor corregido más pequeño es `r min(sdif$table$Accuracy[lower.tri(sdif$table$Accuracy)])` en Accuracy, mucho mayor que 0.05. Además, las diferencias de Accuracy media entre modelos son menores de 0.4 puntos porcentuales (la mayor, entre GBM1 y CART, es de 0.0034).
+
+La pareja GBM1-GBM2 tiene aquí un p-valor de `r sdif$table$Accuracy["GBM2", "GBM1"]`, y en el apartado 3.2.4 de `r round(diferencias$statistics$Accuracy[[1]]$p.value, 3)`. No es una contradicción: allí solo se comparaban esos dos modelos, y aquí el p-valor está corregido porque se hacen 6 comparaciones a la vez.
+
+Como ningún modelo es mejor que los demás, seguimos la regla de caretML y nos quedamos con el más sencillo y fácil de interpretar: el árbol de clasificación (`rpart`).
 
 ```{r, decision-final}
 modelo_elegido <- modelo_rpart_final

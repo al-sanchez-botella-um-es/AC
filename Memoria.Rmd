@@ -69,7 +69,7 @@ En esta práctica creamos un modelo de clasificación que decide si se le conced
 
 La base de datos tiene `r nrow(credit)` solicitudes y `r ncol(credit) - 1` predictores: `r length(vars.categoricas)` categóricos y `r ncol(credit) - 1 - length(vars.categoricas)` numéricos. La clase indica si la tarjeta se concede (`+`) o no (`-`). Como caret puede dar problemas con estos símbolos, la cambiamos por `si` y `no`.
 
-Para que todos los grupos trabajen con los mismos datos, separamos entrenamiento y test con los índices del fichero `credit.trainIdx.rds` que se nos ha proporcionado. El conjunto de test no lo usamos hasta el final, pues solo sirve para comprobar qué tal funciona el modelo elegido con datos que no ha visto nunca. El enunciado indica que se puede llegar sin mucha dificultad a un 85 % de Accuracy en test.
+Para que todos los grupos trabajen con los mismos datos, separamos entrenamiento y test con los índices del fichero `credit.trainIdx.rds` que se nos ha proporcionado. El conjunto de test no lo usamos hasta el final, pues solo sirve para comprobar qué tal funciona el modelo elegido con datos que no ha visto nunca. El enunciado indica que se puede llegar sin mucha dificultad a un 85 % de Accuracy (porcentaje de aciertos) en test.
 
 La memoria sigue las fases del enunciado de la práctica:
 

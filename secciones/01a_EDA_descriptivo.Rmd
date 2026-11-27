@@ -59,7 +59,7 @@ ggplot(cat.largo, aes(x = valor)) +
 ```
 Tres de los predictores categóricos (A9, A10, A12) son binarios y sus dos valores aparecen con frecuencias parecidas. Por ejemplo, en A9 hay 281 `f` frente a 305 `t`. Otras variables están dominadas por una sola categoría: en A13, el 90 % de las solicitudes toma el valor `g`, y en A1 la categoría `b` supone más de dos tercios. Una variable como A13 aporta poca información para distinguir entre clases, porque casi todos los solicitantes tienen el mismo valor.
 
-Dos de los predictores categóricos (A6 y A7) tienen muchas categorías, concretamente A6 tiene 14 y A7 tiene 9. Además se puede observar que varias de ellas tienen muy pocos casos, como `o` que aparece una sola vez en A7 y `r` que aparece solo dos veces en A6. Con tan pocos ejemplos, el modelo no puede aprender de forma fiable si esas categorías se asocian a `si` o a `no`. También, en la validación cruzada puede pasar que una de esas filas quede solo en el pliegue de validación y el modelo tenga que clasificar una categoría que nunca ha visto. Por ello, proponemos valorar en el preproceso agrupar las categorías poco frecuentes.
+Dos de los predictores categóricos (A6 y A7) tienen muchas categorías, concretamente A6 tiene 14 y A7 tiene 9. Además se puede observar que varias de ellas tienen muy pocos casos, como `o` que aparece una sola vez en A7 y `r` que aparece solo dos veces en A6. Con tan pocos ejemplos, el modelo no puede aprender de forma fiable si esas categorías se asocian a `si` o a `no`. Además, al dividir los datos para validar los modelos, puede pasar que una de esas solicitudes quede solo en la parte de validación y el modelo tenga que clasificar una categoría que nunca ha visto. Por ello, proponemos valorar en el preproceso agrupar las categorías poco frecuentes.
 
 Los valores desconocidos aparecen en A1, A4, A5, A6 y A7, lo que coincide con lo indicado en `crx.names`. Por otro lado, según `crx.names`, A4 puede tomar valores `u`, `y`,  `l` y `t`, pero `t` no aparece en ningún caso, y `l` solo aparece dos veces. Esto supone que si en un futuro llegara una solicitud con A4=`t`, el modelo no la habría visto nunca durante el entrenamiento. 
 
@@ -71,7 +71,7 @@ Por último, cabe destacar la igualdad existente entre A4 y A5. Ambas se muestra
 table(credit.Datos.Train$A4, credit.Datos.Train$A5, useNA = "ifany")
 ```
 
-Al cruzarlas con una tabla de contingencia se comprueba que siempre aparecen emparejadas: `u` con `g`, `y` con `p` y `l` con `gg`, y los valores desconocidos coinciden en las mismas filas. Por tanto, podemos decir que ambas variables contienen exactamente la misma información con distintas etiquetas, por lo que una de ellas es redundante y puede eliminarse sin perder información. Esta decisión será de interés en el apartado de preproceso. 
+Al cruzarlas con una tabla de contingencia se comprueba que siempre aparecen emparejadas: `u` con `g`, `y` con `p` y `l` con `gg`, y los valores desconocidos coinciden en las mismas filas. Por tanto, podemos decir que ambas variables contienen exactamente la misma información con distintas etiquetas, por lo que una de ellas es redundante y puede eliminarse sin perder información. Por eso, en el preprocesado 2 quitamos una de las dos (A4). 
 
 ### Distribución de los predictores numéricos
 
@@ -103,7 +103,7 @@ Podemos ver que las que más se acercan a la recta en la zona central son A14 y 
 
 También vemos que algunas variables tienen muchos ceros. En A11 el mínimo, el primer cuartil y la mediana valen 0, es decir, más de la mitad de solicitudes (338 de 586) tienen un 0 en esta variable. A15 y A14 también tienen muchos ceros. En el gráfico Q-Q esto se ve como una línea horizontal de puntos a la izquierda. A11 tiene puntos formando escalones, lo que indica que solo toma valores enteros, por lo que podría tratarse de un recuento.
 
-También podemos observar valores muy alejados del resto, como en A14 que hay un caso con 2000 y en A15 hay casos de alrededor de 50000 y uno de 100000, que aparecen aislados en la parte superior de sus gráficas. Además, las variables tienen escalas muy diferentes (A3 y A8 no superan 30, mientras que A14 llega a 2000 y A15 a 100000), esto supone que para modelos sensibles a la escala de datos, tendremos que normalizar estos predictores en el preproceso. Del mismo modo, la fuerte asimetría de A14 y A15 hace que sea interesante valorar alguna transformación, como el logaritmo, para reducir el efecto de sus valores extremos.
+También podemos observar valores muy alejados del resto, como en A14 que hay un caso con 2000 y en A15 hay casos de alrededor de 50000 y uno de 100000, que aparecen aislados en la parte superior de sus gráficas. Además, las variables tienen escalas muy diferentes (A3 y A8 no superan 30, mientras que A14 llega a 2000 y A15 a 100000), esto supone que, para los modelos a los que les afecta la escala, como la red neuronal, tendremos que normalizar estos predictores. Del mismo modo, la fuerte asimetría de A14 y A15 hace que sea interesante valorar alguna transformación, como el logaritmo, para reducir el efecto de sus valores extremos.
 
 Por último, podemos ver que el mínimo de A2 es 13,75. Si A2 fuera la edad del solicitante, como sugiere su rango de valores, habría solicitudes de personas menores de 16 años. Sin embargo, el enunciado indica que en el país donde se recogieron los datos se puede tener tarjeta de crédito desde los 16 años, por lo que estos casos los analizaremos con más detalle en el análisis monovariable.
 
@@ -185,7 +185,7 @@ credit.Datos.Train[which(credit.Datos.Train$A2 < 16), c("A2", "Class")]
 
 Anteriormente vimos que los valores de A2 podrían ser valores relacionados con la edad de la persona que solicita la tarjeta. 
 
-Al revisar los valores de A2 nos dimos cuenta de que los decimales se repetían mucho. Por ejemplo, entre las solicitudes con valores por debajo de 16 aparecen 15,17, 15,83 y 15,92. Para comprobarlo, contamos qué decimales aparecen en toda la variable (segunda tabla del chunk anterior) y vimos que solo hay 12 valores distintos: 0, 0,08, 0,17, 0,25, 0,33, 0,42, 0,50, 0,58, 0,67, 0,75, 0,83 y 0,92.
+Al revisar los valores de A2 nos dimos cuenta de que los decimales se repetían mucho. Por ejemplo, entre las solicitudes con valores por debajo de 16 aparecen 15,17, 15,83 y 15,92. Para comprobarlo, contamos qué decimales aparecen en toda la variable (segunda tabla del código anterior) y vimos que solo hay 12 valores distintos: 0, 0,08, 0,17, 0,25, 0,33, 0,42, 0,50, 0,58, 0,67, 0,75, 0,83 y 0,92.
 
 Estos 12 valores coinciden con dividir un año en 12 meses. Por ejemplo, 0,25 es un cuarto de año (3 meses), 0,50 es medio año (6 meses) y 0,83 son 10 meses. Es decir, A2 parece estar medida en años y meses: un valor de 15,83 serían 15 años y 10 meses. Junto con su rango de valores (de 13 a 80), esto nos indica que A2 es muy probablemente la edad de la persona que solicita la tarjeta.
 

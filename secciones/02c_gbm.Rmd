@@ -4,11 +4,13 @@ En esta sección evaluaremos el rendimiento del algoritmo *Stochastic Gradient B
 Este algoritmo pertenece a los modelos complejos y basa su aprendizaje en ensamblajes de árboles de decisión (boosting). Específicamente, entrena de forma secuencial varios modelos donde cada modelo posterior se ajusta tratando de corregir los errores de los modelos anteriores. 
 
 ### Encontrar hiperparámetros y ajustar modelo final
-Este algoritmo tiene cuatro hiperparámetros de configuración accesibles en Caret:
-*   `n.trees`: Se refiere al número de árboles a crear, ya que cada iteración de boosting genera un árbol que se añade al conjunto total.
-*   `interaction.depth`: La profundidad máxima por árbol.
-*   `shrinkage`: Se refiere a un parámetro que controla el crecimiento de los árboles.
-*   `n.minobsinnode`: El número de ejemplos que debe haber como mínimo, bajo un nodo, para que éste pueda considerarse un nodo hoja.
+
+Caret ajusta cuatro hiperparámetros de gbm:
+
+- `n.trees`: cuántos árboles se combinan. Cada árbol nuevo intenta corregir los errores de los anteriores.
+- `interaction.depth`: cuántas preguntas seguidas puede hacer cada árbol (su profundidad). Con 1, cada árbol hace una sola pregunta.
+- `shrinkage`: cuánto cuenta cada árbol nuevo (la tasa de aprendizaje). Con un valor pequeño, el modelo aprende más despacio y necesita más árboles.
+- `n.minobsinnode`: cuántas solicitudes tiene que haber como mínimo en cada hoja del árbol. Si es muy pequeño, el árbol puede aprenderse de memoria casos sueltos.
 
 Para encontrar la mejor combinación, diseñamos nuestra propia estrategia de búsqueda en malla (`grid search`). A diferencia de otros que mantienen las variables fijas, con `gbm` forzamos la variación de los cuatro hiperparámetros.
 
@@ -65,7 +67,7 @@ saveRDS(modelo_gbm_p2_ini, file.path("modelos", "modelo_gbm_p2_ini.rds"))
 }
 ```
 
-Cargamos los .rds del chunk anterior para mostrar: bestTune. Y además, añadimos los gráficos de ambos modelos.
+Mostramos la mejor combinación de cada modelo (bestTune) y sus gráficos.
 
 ```{r gbm-mejores-parametros-inicial}
 # Mostramos los mejores parámetros encontrados para afinar en el siguiente paso
@@ -77,16 +79,15 @@ plot(modelo_gbm_p1_ini, main = "GBM inicial - Preprocesado 1")
 plot(modelo_gbm_p2_ini, main = "GBM inicial - Preprocesado 2")
 ```
 
-En los gráficos del entrenamiento inicial se observa que con shrinkage = `r modelo_gbm_p1_ini$bestTune$shrinkage` el Accuracy se mantiene estable alrededor de 0.85 tanto para profundidad 1 como para profundidad 2, mientras que con `r modelo_gbm_p2_ini$bestTune$shrinkage`` empieza con valores más bajos y necesita más iteraciones para estabilizarse.
+En los gráficos del entrenamiento inicial se ve que, con `shrinkage` = `r max(grid_gbm_inicial$shrinkage)`, la Accuracy se mantiene estable alrededor de 0.85, tanto con profundidad 1 como con profundidad 2. En cambio, con `shrinkage` = `r min(grid_gbm_inicial$shrinkage)` empieza más baja y necesita muchos más árboles para mejorar, porque cada árbol corrige muy poco.
 
-El modelo alcanza su máximo rendimiento con árboles de profundidad `r modelo_gbm_p1_ini$bestTune$interaction.depth` indicando que el algoritmo funciona mejor cuando las reglas de decisión son simples. Con shrinkage = `r modelo_gbm_p1_ini$bestTune$shrinkage`, situando el óptimo en torno a `r modelo_gbm_p1_ini$bestTune$n.trees` árboles dentro de la malla inicial que llega hasta `r max(grid_gbm_inicial$n.trees)`.
+La mejor combinación usa árboles de profundidad 1, es decir, de una sola pregunta, así que a gbm le basta con reglas sencillas. Con `shrinkage` = 0.1, el mejor resultado está en torno a `r modelo_gbm_p2_ini$bestTune$n.trees` árboles, lejos del máximo de la malla (500).
 
 
 ### Entrenamiento Específico sobre P1 y P2
-Para esta parte, vamos a volver a entrenar los modelos usando los datos que han salido como mejores anteriormente.
+Para esta parte, volvemos a entrenar los modelos con los valores de los hiperparámetros que mejor han funcionado en la primera malla.
 
-Para asegurar que hemos alcanzado el verdadero máximo global de rendimiento y no nos hemos quedado limitados por limite superior de la malla inicial, realizamos una segunda pasada para estar seguros. 
-En esta etapa, fijamos la tasa de aprendizaje (shrinkage = 0.1) y la profundidad (interaction.depth = 1), mantenemos los dos valores óptimos de n.minobsinnode (5 y 10), y densificamos la búsqueda del número de árboles alrededor de las 200 iteraciones, explorando el rango de 170 a 260 árboles en pasos de 10.
+Para comprobar si podemos mejorar el resultado, hacemos una segunda pasada más fina. Fijamos la tasa de aprendizaje (`shrinkage` = 0.1) y la profundidad (`interaction.depth` = 1), mantenemos los dos valores de `n.minobsinnode` (5 y 10) y probamos números de árboles más juntos alrededor de 200: de 170 a 260, de 10 en 10.
 
 ```{r gbm-hiperparametros-especifico}
 # Asumiendo bestTune elegimos:
@@ -98,7 +99,7 @@ grid_gbm_especifico <- expand.grid (
 )
 ```
 
-Hacemos lo mismo que antes pero ahora con los datos que suponemos que darán los mejores resultados.
+Entrenamos igual que antes, pero con esta malla más fina.
 
 ```{r gbm-entrenamiento-especifico, warning=FALSE}
 # Durante la validación cruzada pueden aparecer avisos en A6 y A7 por baja frecuencia
@@ -135,7 +136,7 @@ saveRDS(modelo_gbm_p2_esp, file.path("modelos", "modelo_gbm_p2_esp.rds"))
 }
 ```
 
-Hemos declarado en el chunk de arriba `eval=FALSE` ya que sino salían avisos en A6 y A7 debido a su baja frecuencia.Además, ya lo habíamos tenido en cuenta al preprocesar.
+En el código de arriba ponemos `warning=FALSE` para que no salgan en la memoria unos avisos sobre A6 y A7. Aparecen porque algunas de sus categorías tienen muy pocos casos, como ya vimos en el análisis exploratorio. Son avisos, no errores: el modelo se entrena igual.
 
 ```{r gbm-mejores-parametros-especifico}
 modelo_gbm_p1_esp$bestTune
@@ -175,11 +176,11 @@ dif_kappa <- as.numeric(res_diff$table$Kappa["GBM_P1", "GBM_P2"])
 
 ```
 
-El análisis de los resultados mediante la función `resamples()` y el test estadístico `diff()` muestra p-valores muy superiores al nivel de significancia de 0.05 (`r round(p_accuracy, 4)` para Accuracy y `r round(p_kappa, 4)` para Kappa).
+El análisis de los resultados mediante la función `resamples()` y el test estadístico `diff()` muestra p-valores mayores que 0.05 (`r round(p_accuracy, 4)` para Accuracy y `r round(p_kappa, 4)` para Kappa).
 
 Esto confirma que no existe una diferencia estadísticamente significativa entre usar el Preprocesado 1 (con todas las variables) y el Preprocesado 2 (sin la variable A4). Las estimaciones de la diferencia (`r round(dif_accuracy, 4)` en Accuracy y `r round(dif_kappa, 4)` en Kappa) reflejan un rendimiento prácticamente equivalente entre ambos preprocesados.
 
-Si aplicamos el *Principio de Parsimonia*, seleccionamos el modelo entrenado sobre el Preprocesado 2 como nuestro modelo definitivo para esta fase, ya que mantiene el mismo nivel de rendimiento eliminando una columna redundante (A4). Así garantizamos un modelo más simple y eficiente.
+Como los dos rinden igual, nos quedamos con el más sencillo (principio de parsimonia): el modelo con el preprocesado 2, que consigue lo mismo con una variable menos (A4). Por eso, rpart y la red neuronal también se entrenan con P2.
 
 ### Exportación de los Modelos Finales
 

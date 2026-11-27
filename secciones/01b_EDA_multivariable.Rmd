@@ -1,6 +1,6 @@
 ## Análisis multivariable
 
-En este apartado estudiamos la relación de la clase con todos los predictores a la vez y comprobamos con un PCA si las dos clases se pueden separar en pocas dimensiones. Todo se hace sobre el conjunto de entrenamiento.
+En este apartado estudiamos cómo se relaciona la clase con cada predictor. Más adelante, en el apartado 2.4, comprobamos con un PCA si las dos clases se separan usando solo dos ejes. Todo se hace sobre el conjunto de entrenamiento.
 
 ### Relación de clase con cada predictor
 

@@ -35,14 +35,14 @@ p_nir <- cm_final$overall["AccuracyPValue"]
 ```
 
 En la matriz de confusión, las filas son lo que predice el modelo y las columnas la clase real. En el test hay `r nrow(credit.Test.prep2)` solicitudes y el modelo falla en `r cm_final$table["si", "no"] + cm_final$table["no", "si"]`, pero no de la misma forma. 
-Da el crédito a `r cm_final$table["si", "no"]` personas a las que no habría que darselo (falsos positivos), y solo se lo deniega a `r cm_final$table["no", "si"]` que sí deberían recibirlo (falsos negativos). 
+Da la tarjeta a `r cm_final$table["si", "no"]` personas a las que no habría que dársela (falsos positivos), y solo se lo deniega a `r cm_final$table["no", "si"]` que sí deberían recibirlo (falsos negativos). 
 Por eso la sensibilidad (`r round(cm_final$byClass["Sensitivity"], 3)`, la proporción de si que detecta) es mayor que la especificidad (`r round(cm_final$byClass["Specificity"], 3)`, la proporción de no que detecta). El test de McNemar, que también calcula confusionMatrix(), confirma que esta diferencia entre los dos errores no es casualidad (p-valor = `r round(cm_final$overall["McnemarPValue"], 3)`, menor que 0.05).
 
 Por tanto, podemos ver que esto encaja con el dibujo del árbol. Todos los falsos positivos salen de la rama A9=t, que es la única que predice si y la que tiene más mezcla de las dos clases. 
 
 La Accuracy en el test es `r round(acc_test, 3)`. Con un 95 % de confianza, con datos nuevos estaría entre `r round(ic_bin[1], 3)` y `r round(ic_bin[2], 3)`. Este es el intervalo binomial que da confusionMatrix(), que trata cada solicitud como un acierto o un fallo. Es ancho porque el test solo tiene `r nrow(credit.Test.prep2)` casos.
 
-La NIR (No Information Rate) es la Accuracy que tendríamos diciendo siempre la clase más frecuente del test, no (`r round(nir, 3)`). El modelo la supera con mucha diferencia, y el p-valor (`r signif(p_nir, 3)`) está muy por debajo de 0.05. Por tanto, el modelo aprende algo de verdad y no se limita a adivinar la clase mayoritaria.
+La NIR (No Information Rate) es la Accuracy que tendríamos diciendo siempre la clase más frecuente del test, no (`r round(nir, 3)`). El modelo la supera con mucha diferencia, y el p-valor (`r format.pval(p_nir, eps = 0.001)`) está muy por debajo de 0.05. Por tanto, el modelo aprende algo de verdad y no se limita a adivinar la clase mayoritaria.
 
 El Kappa es `r round(cm_final$overall["Kappa"], 3)`. Según la sesión de caret, por debajo de 0.4 se considera pobre y por encima de 0.75 excelente, así que el nuestro indica un acuerdo bueno, más allá del azar.
 

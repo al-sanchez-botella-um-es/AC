@@ -1,4 +1,4 @@
-## Intervalos
+## Comprobación del intervalo de confianza
 
 ### Comprobación con bootstrap
 ``` {r bootstrap}

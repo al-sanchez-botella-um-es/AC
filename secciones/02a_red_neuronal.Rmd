@@ -2,7 +2,7 @@
 
 El enunciado pide que uno de los modelos complejos sea una red neuronal. Para este modelo usamos el método `nnet` de caret, que en la sesión de caret aparece como un modelo complejo.
 
-La red la entrenamos con el preprocesado 2 (`credit.Train.prep2`), que es el que ganó en GBM.
+La red la entrenamos con el preprocesado 2 (`credit.Train.prep2`), el que elegimos en gbm: rinde igual que el preprocesado 1 y es más sencillo, porque tiene una variable menos.
 
 ### Hiperparámetros
 
