@@ -1,0 +1,43 @@
+## Intervalos
+
+### Comprobación con bootstrap
+``` {r bootstrap}
+# Remuestreamos 1000 veces los aciertos y fallos del test
+set.seed(1234)
+aciertos <- pred_test == credit.Test.prep2$Class
+acc_boot <- replicate(1000, mean(sample(aciertos, replace = TRUE)))
+ic_boot <- quantile(acc_boot, c(0.025, 0.975))
+ic_boot
+
+# Accuracy media de la validación cruzada, para comparar
+acc_cv <- mean(modelo_elegido$resample$Accuracy)
+
+hist(acc_boot, main = "Accuracy en 1000 remuestras bootstrap", xlab = "Accuracy")
+abline(v = ic_boot, col = "red", lty = 2)
+```
+
+Para comprobar el intervalo binomial del apartado anterior lo calculamos también con bootstrap. Tomamos los aciertos y fallos de los `r nrow(credit.Test.prep2)` casos del test, los remuestreamos 1000 veces con reemplazo y calculamos la Accuracy de cada remuestra. El 95% central va de `r round(ic_boot[1], 3)` a `r round(ic_boot[2], 3)`.
+
+El histograma tiene forma de campana de Gauss, centrada cerca de la Accuracy del test (`r round(acc_test, 3)`), y las líneas rojas marcan los límites de ese intervalo. Es casi el mismo que el binomial (de `r round(ic_bin[1], 3)` a `r round(ic_bin[2], 3)`), así que dos formas distintas de calcularlo coinciden y el intervalo es coherente. Es ancho, de unos `r round(100 * (ic_boot[2] - ic_boot[1]))` puntos, debido al número de casos que tiene el test. La Accuracy media de la validación cruzada (`r round(acc_cv, 3)`) cae dentro de los dos intervalos y es muy parecida a la del test, así que no vemos señales de sobreajuste.
+
+### ¿Hacen falta varias semillas? 
+
+```{r rpart-azar}
+# Mismo árbol dos veces con semillas distintas, sin validación cruzada
+set.seed(1)
+rpart_a <- train(predictores.rpart, clase.rpart, method = "rpart",
+                 trControl = trainControl(method = "none"),
+                 tuneGrid = modelo_elegido$bestTune)
+set.seed(2)
+rpart_b <- train(predictores.rpart, clase.rpart, method = "rpart",
+                 trControl = trainControl(method = "none"),
+                 tuneGrid = modelo_elegido$bestTune)
+
+# ¿Mismas predicciones entre sí y que el modelo elegido?
+identical(predict(rpart_a, x_test), predict(rpart_b, x_test))
+identical(predict(rpart_a, x_test), pred_test)
+```
+
+El enunciado propone entrenar el modelo final con varias semillas cuando el algoritmo tiene azar. Es el caso de nuestra red neuronal, empieza con pesos aleatorios y la misma combinación (`size = 10`, `decay = 0.5`) dio una Accuracy de `r round(acc_10_ini, 3)` en la primera malla y de `r round(acc_10_2, 3)` en la segunda, aunque la semilla era la misma. 
+Con `rpart` no hace falta, al entrenarlo dos veces con semillas distintas y sin validación cruzada, las predicciones sobre el test son idénticas entre sí y también a las del modelo elegido, podemos ver que los dos `identical()` dan `TRUE`. 
+Con los mismos datos, el árbol se construye siempre igual, así que la única incertidumbre que quedaría sería la del test, y ya la recogen los intervalos.
