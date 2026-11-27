@@ -1,0 +1,21 @@
+```{r conclusiones-valores, include=FALSE}
+# p-valores corregidos con Bonferroni, igual que en summary(dif) de la comparación
+p_acc_bonf <- p.adjust(sapply(dif$statistics$Accuracy, function(x) x$p.value),
+                       method = "bonferroni")
+```
+
+## Modelo final
+
+
+## Lo que hemos aprendido de los datos
+
+
+## Lo que hemos aprendido de los modelos
+
+
+
+## Limitaciones
+
+
+## Impresiones y sugerencias
+
