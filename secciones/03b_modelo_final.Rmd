@@ -19,7 +19,7 @@ Cada caja muestra la clase que predice, la proporción de solicitudes con si y e
 Es la misma relación que vimos en el análisis exploratorio, donde A9 ya separaba muy bien las dos clases. Con esta única pregunta, el árbol acierta igual que los modelos complejos, como vimos en la comparación.
 
 ```{r modelo-final-test}
-# Predicción sobre el test. 
+# Predicción sobre el test, solo para evaluar el modelo ya elegido 
 x_test <- credit.Test.prep2[, names(credit.Test.prep2) != "Class"]
 pred_test <- predict(modelo_elegido, newdata = x_test)
 
@@ -46,4 +46,4 @@ La NIR (No Information Rate) es la Accuracy que tendríamos diciendo siempre la 
 
 El Kappa es `r round(cm_final$overall["Kappa"], 3)`. Según la sesión de caret, por debajo de 0.4 se considera pobre y por encima de 0.75 excelente, así que el nuestro indica un acuerdo bueno, más allá del azar.
 
-El test no se ha usado para elegir nada: lo usamos solo aquí, una vez, con el modelo ya elegido. En el apartado siguiente comprobamos este intervalo de otra forma.
+El test no lo hemos usado para elegir nada, solo para evaluar el modelo ya elegido. Se puede volver a usar para estimar la incertidumbre del resultado, siempre que no se tome ninguna decisión con él. Por eso, en el apartado siguiente comprobamos este intervalo de otra forma.
