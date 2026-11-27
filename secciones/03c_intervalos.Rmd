@@ -1,0 +1,35 @@
+## Intervalos
+
+### Comprobación con bootstrap
+``` {r bootstrap}
+# Remuestreamos 1000 veces los aciertos y fallos del test
+set.seed(1234)
+aciertos <- pred_test == credit.Test.prep2$Class
+acc_boot <- replicate(1000, mean(sample(aciertos, replace = TRUE)))
+ic_boot <- quantile(acc_boot, c(0.025, 0.975))
+ic_boot
+
+# Accuracy media de la validación cruzada, para comparar
+acc_cv <- mean(modelo_elegido$resample$Accuracy)
+
+hist(acc_boot, main = "Accuracy en 1000 remuestras bootstrap", xlab = "Accuracy")
+abline(v = ic_boot, col = "red", lty = 2)
+```
+
+### ¿Hacen falta varias semillas? 
+
+```{r rpart-azar}
+# Mismo árbol dos veces con semillas distintas, sin validación cruzada
+set.seed(1)
+rpart_a <- train(predictores.rpart, clase.rpart, method = "rpart",
+                 trControl = trainControl(method = "none"),
+                 tuneGrid = modelo_elegido$bestTune)
+set.seed(2)
+rpart_b <- train(predictores.rpart, clase.rpart, method = "rpart",
+                 trControl = trainControl(method = "none"),
+                 tuneGrid = modelo_elegido$bestTune)
+
+# ¿Mismas predicciones entre sí y que el modelo elegido?
+identical(predict(rpart_a, x_test), predict(rpart_b, x_test))
+identical(predict(rpart_a, x_test), pred_test)
+```
